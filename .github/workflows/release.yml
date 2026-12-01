@@ -28,6 +28,8 @@ jobs:
         with:
           name: retime-release
           path: |
+            dist/ReTime-*-macOS-universal.dmg
+            dist/ReTime-*-macOS-universal.dmg.sha256
             dist/ReTime-*-macOS-universal.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
@@ -52,20 +54,22 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           archive="ReTime-$version-macOS-universal.zip"
-          test -f "$archive"
-          sha256sum --check SHA256SUMS.txt
+          image="ReTime-$version-macOS-universal.dmg"
+          verify_files() {
+            sha256sum "$image" | cmp - "$image.sha256" || return 1
+            sha256sum "$archive" | cmp - SHA256SUMS.txt
+          }
+          verify_files
           marker="<!-- retime-release:$GITHUB_SHA -->"
           if current="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft,body 2>/dev/null)"; then
             jq -e --arg marker "$marker" '.isDraft and (.body | contains($marker))' <<< "$current" > /dev/null
-            # A maintainer may have replaced both assets with a notarized build.
-            # Keep that pair when its own checksum matches. An incomplete draft needs review.
+            # Preserve manually notarized packages if both checksum files match their assets.
             existing="$(mktemp -d "$RUNNER_TEMP/retime-existing.XXXXXXXX")"
             gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir "$existing" \
-              --pattern "$archive" --pattern SHA256SUMS.txt
+              --pattern "$image" --pattern "$image.sha256" --pattern "$archive" --pattern SHA256SUMS.txt
             (
               cd "$existing"
-              test -f "$archive" && test -f SHA256SUMS.txt
-              sha256sum "$archive" | cmp - SHA256SUMS.txt
+              verify_files
             ) || { echo "Existing draft assets are incomplete or inconsistent. They have been preserved." >&2; exit 1; }
             echo 'Existing draft and verified assets preserved.'
           else
@@ -73,10 +77,11 @@ jobs:
             {
               echo '适用于运行 macOS 13 或更高版本的 Apple Silicon 与 Intel Mac。'
               echo
-              echo '此自动构建采用 ad hoc 本机签名，尚未经过 Apple 公证。SHA256SUMS.txt 提供压缩包的 SHA-256 校验值。'
+              echo '下载 DMG，双击打开，将 ReTime 拖到 Applications，再从「应用程序」启动。也可使用 ZIP。'
+              echo 'DMG 对应同名的 .dmg.sha256 校验文件，ZIP 对应 SHA256SUMS.txt。应用采用 ad hoc 临时签名，尚未经过 Apple 公证。'
               echo
               echo "$marker"
             } > "$notes"
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease \
-              --title "ReTime $version" --notes-file "$notes" "$archive" SHA256SUMS.txt
+              --title "ReTime $version" --notes-file "$notes" "$image" "$image.sha256" "$archive" SHA256SUMS.txt
           fi

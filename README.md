@@ -4,7 +4,7 @@
 
 ReTime 是一款给 Mac 桌面用的提醒清单。输入「明天 09:30 开会」，按回车就记好了。半透明小窗可以常驻桌面，也可以收进屏幕边缘。做完一件，勾掉它，下一件就会排到前面。
 
-**[下载 ReTime 1.2.3 预览版 · macOS ZIP](https://github.com/fantasea111/ReTime/releases/download/v1.2.3/ReTime-1.2.3-macOS-universal.zip)**　·　[版本说明](https://github.com/fantasea111/ReTime/releases/tag/v1.2.3)　·　[SHA-256 校验文件](https://github.com/fantasea111/ReTime/releases/download/v1.2.3/SHA256SUMS.txt)
+**[下载 ReTime 1.2.3 预览版 · macOS DMG](https://github.com/fantasea111/ReTime/releases/download/v1.2.3/ReTime-1.2.3-macOS-universal.dmg)**　·　[备用 ZIP 下载](https://github.com/fantasea111/ReTime/releases/download/v1.2.3/ReTime-1.2.3-macOS-universal.zip)　·　[版本说明](https://github.com/fantasea111/ReTime/releases/tag/v1.2.3)
 
 适用于 macOS 13 及以上版本。一个 Universal 2 安装包同时支持 Apple 芯片和 Intel Mac。
 
@@ -12,11 +12,21 @@ ReTime 是一款给 Mac 桌面用的提醒清单。输入「明天 09:30 开会�
 
 ## 安装和首次打开
 
-1. 下载上方的 Mac ZIP。若要核验下载，请把 ZIP 和同版本的 `SHA256SUMS.txt` 放在同一目录，在该目录的终端运行 `shasum -a 256 -c SHA256SUMS.txt`。看到文件名和 `OK` 即表示文件内容与发布者提供的校验值一致。
-2. 解压 ZIP，把 `ReTime.app` 拖到「应用程序」文件夹，双击打开。
-3. 在小窗底部输入 `明天 09:30 开会`。输入框上方会显示识别出的日期和时间，确认后按回车。第一次添加定时事项时，macOS 可能询问是否允许通知。
+1. 下载并双击 `ReTime-1.2.3-macOS-universal.dmg`。如果正在使用旧版，先按 `⌘Q` 退出旧应用。
+2. 在打开的磁盘窗口中，把 `ReTime.app` 拖到同一窗口的「应用程序」（Applications）文件夹。升级同名应用时，按访达提示选择「替换」。
+3. 复制完成后，在访达侧边栏推出 ReTime 磁盘，再从「应用程序」打开 ReTime。
+4. 在小窗底部输入 `明天 09:30 开会`。输入框上方会显示识别出的日期和时间，确认后按回车。第一次添加定时事项时，macOS 可能询问是否允许通知。
 
-**如果 macOS 提示无法验证开发者**，这是因为 1.2.3 预览包采用临时签名，尚未经过 Apple 公证。确认来自本仓库且校验通过后，可以先尝试打开，再到「系统设置 → 隐私与安全性」找到 ReTime，选择「仍要打开」并确认。系统通常会记住这份应用的例外。若系统明确提示检测到恶意软件，请停止打开。[Apple 关于安全打开 Mac 应用的说明](https://support.apple.com/zh-cn/102445)
+若下载了 ZIP，解压后将 `ReTime.app` 拖入「应用程序」即可。两个安装包包含同一版本的应用。
+
+**可选的下载校验**。将所选安装包与对应的校验文件放在同一目录，在该目录运行下表中的命令。看到文件名和 `OK` 即表示下载完整。
+
+| 安装包 | 校验文件 | 命令 |
+| --- | --- | --- |
+| DMG | [下载 DMG 校验文件](https://github.com/fantasea111/ReTime/releases/download/v1.2.3/ReTime-1.2.3-macOS-universal.dmg.sha256) | `shasum -a 256 -c ReTime-1.2.3-macOS-universal.dmg.sha256` |
+| ZIP | [下载 ZIP 校验文件](https://github.com/fantasea111/ReTime/releases/download/v1.2.3/SHA256SUMS.txt) | `shasum -a 256 -c SHA256SUMS.txt` |
+
+**如果 macOS 提示无法验证开发者**，这是因为 1.2.3 预览版中的应用采用临时签名，尚未经过 Apple 公证。确认来自本仓库且校验通过后，可以先尝试打开，再到「系统设置 → 隐私与安全性」找到 ReTime，选择「仍要打开」并确认。系统通常会记住这份应用的例外。若系统明确提示检测到恶意软件，请停止打开。[Apple 关于安全打开 Mac 应用的说明](https://support.apple.com/zh-cn/102445)
 
 ## 怎样记一条事项
 
@@ -71,7 +81,7 @@ cd ReTime
 open build/ReTime.app
 ```
 
-运行 `./scripts/test.sh` 可构建应用并检查时间解析、排序、撤销、本地读写、桌面窗口和通知行为。要生成可分发的应用 ZIP 和 SHA-256 校验文件，运行 `./scripts/release.sh`，结果位于 `dist/`。
+运行 `./scripts/test.sh` 可构建应用并检查时间解析、排序、撤销、本地读写、桌面窗口和通知行为。运行 `./scripts/release.sh` 可在 `dist/` 中生成拖放安装用的 DMG、备用 ZIP 和各自的 SHA-256 校验文件。
 
 | 目录 | 内容 |
 | --- | --- |

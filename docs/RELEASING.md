@@ -4,14 +4,24 @@
 
 ## 生成并验证预览包
 
-在 macOS 上，从已安装 Apple 命令行开发工具的干净仓库副本运行。发布脚本会构建 Apple 芯片和 Intel 两种架构，校验应用签名、资源及最低系统版本，运行项目测试，再解压生成的 ZIP 复验。
+在 macOS 上，从已安装 Apple 命令行开发工具的干净仓库副本运行。发布脚本构建同时支持 Apple 芯片和 Intel 的应用，检查签名、资源和最低系统版本，运行项目测试，然后生成 DMG 和 ZIP。DMG 中包含 `ReTime.app` 和指向 `/Applications` 的快捷方式，用户可以直接拖放安装。
 
 ```sh
 ./scripts/release.sh
+(cd dist && shasum -a 256 -c ReTime-1.2.3-macOS-universal.dmg.sha256)
 (cd dist && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-1.2.3 的下载文件是 `dist/ReTime-1.2.3-macOS-universal.zip` 和 `dist/SHA256SUMS.txt`。两者来自同一次构建，需一起发布。若要为同一个版本另制公证包，请使用新的输出目录，例如 `./scripts/release.sh dist/1.2.3-notarized`。默认发行包采用 ad hoc 临时签名，发布说明须写明实际的签名和公证状态。
+1.2.3 对应以下四个附件，校验文件与它所校验的安装包应成对发布。发布其他版本时，将文件名中的版本号改为对应版本。
+
+| 用途 | 安装包 | SHA-256 校验文件 |
+| --- | --- | --- |
+| 默认下载，拖放安装 | `ReTime-1.2.3-macOS-universal.dmg` | `ReTime-1.2.3-macOS-universal.dmg.sha256` |
+| 备用下载，解压安装 | `ReTime-1.2.3-macOS-universal.zip` | `SHA256SUMS.txt` |
+
+若要为同一个版本另制公证包，请使用新的输出目录，例如 `./scripts/release.sh dist/1.2.3-notarized`。默认发行包采用 ad hoc 临时签名，发布说明须写明实际签名与公证状态。
+
+**给已发布的 ZIP 补充 DMG**。先下载该版本公开的 ZIP 和 `SHA256SUMS.txt`，校验成功后用 `ditto -x -k` 解压。使用当前仓库的 `./scripts/make-dmg.sh <ReTime.app 路径> <输出.dmg 路径>` 将这份应用封装为镜像。进入镜像所在目录，运行 `shasum -a 256 ReTime-1.2.3-macOS-universal.dmg > ReTime-1.2.3-macOS-universal.dmg.sha256`。将 DMG 和这份校验文件追加到原发布页，这样已有 ZIP 下载和校验链接会继续可用。
 
 单独运行测试可用 `./scripts/test.sh`。如需在已登录图形桌面的 Mac 上复验悬浮窗，可使用独立示例清单运行窗口测试并生成截图。
 
@@ -44,6 +54,6 @@ RETIME_NOTARY_PROFILE='你的钥匙串配置名称' \
    git push --atomic origin main refs/tags/v1.2.3
    ```
 
-3. **核对草稿。** 推送标签会触发发布工作流。它构建并校验 ZIP，再把 ZIP 和校验文件附到预发布草稿。打开仓库的 **Releases**，核对标签、文件名和签名状态。通过网页手工发布时，选择同一个现有标签，上传本地已校验的 ZIP 和同一次构建的校验文件，并勾选 **Pre-release**。已制作公证包时，应一次替换这两个附件。
-4. **发布并实测下载。** 填写面向用户的版本说明、最低 macOS 版本和安装方法，点击 **Publish release**。用未登录窗口从公开发布页下载附件，运行 `shasum -a 256 -c SHA256SUMS.txt`，查看是否返回 `OK`。核对 README 的下载入口指向这次实际发布的 ZIP。[ReTime 版本页](https://github.com/fantasea111/ReTime/releases)
+3. **核对草稿。** 推送新标签会触发发布工作流。打开仓库的 **Releases**，核对预发布草稿中的标签、四个附件和签名状态。通过网页手工发布时，选择对应标签，上传上表的两个安装包和各自的校验文件，并勾选 **Pre-release**。
+4. **发布并实测下载。** 填写版本说明、最低 macOS 版本和拖放安装步骤，点击 **Publish release**。以未登录用户的身份下载公开附件，分别运行上面的两条校验命令。挂载 DMG，确认其中的应用可复制到「应用程序」，推出磁盘后再打开已复制的应用。最后核对 README 中的 DMG 和 ZIP 下载入口。[ReTime 版本页](https://github.com/fantasea111/ReTime/releases)
 5. **收回临时权限。** 若仅为本次推送生成了部署密钥，推送完成后即可在仓库 **Settings → Deploy keys** 中撤销对应公钥，并删除本机这一对临时密钥。已上传的提交、标签和下载附件会保留。下次上传使用当时获准的 Git 凭据。
