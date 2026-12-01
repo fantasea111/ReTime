@@ -5,36 +5,59 @@ import UniformTypeIdentifiers
 
 private let rgb = CGColorSpace(name: CGColorSpace.sRGB)!
 
-private func rgbColor(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> CGColor {
-    CGColor(colorSpace: rgb, components: [red, green, blue, 1])!
+private func color(_ hex: UInt32) -> CGColor {
+    let components = [CGFloat((hex >> 16) & 255) / 255, CGFloat((hex >> 8) & 255) / 255,
+                      CGFloat(hex & 255) / 255, 1]
+    return CGColor(colorSpace: rgb, components: components)!
 }
 
-// The crest and trough form the waterline of the clock itself. All three
-// strokes share the same geometry in the app icon and menu-bar template.
-private func drawMark(in context: CGContext, box: CGRect, ink: CGColor, small: Bool) {
+// Both banks use this contour in a 128-point, top-left-origin drawing.
+// Their half-turn symmetry defines the hourglass. The gap is the watercourse.
+private let upperBank: CGPath = {
+    let bank = CGMutablePath()
+    bank.move(to: CGPoint(x: 32.3, y: 29))
+    bank.addLine(to: CGPoint(x: 95.7, y: 29))
+    bank.addQuadCurve(to: CGPoint(x: 97.2, y: 31), control: CGPoint(x: 97.7, y: 29))
+    bank.addCurve(to: CGPoint(x: 68, y: 57.4),
+                  control1: CGPoint(x: 94.7, y: 43.7), control2: CGPoint(x: 80.8, y: 51.8))
+    bank.addCurve(to: CGPoint(x: 41.2, y: 78),
+                  control1: CGPoint(x: 55.2, y: 63), control2: CGPoint(x: 46.5, y: 69))
+    bank.addCurve(to: CGPoint(x: 49.2, y: 54.8),
+                  control1: CGPoint(x: 42.5, y: 67.6), control2: CGPoint(x: 50.4, y: 61.6))
+    bank.addCurve(to: CGPoint(x: 30.9, y: 31.2),
+                  control1: CGPoint(x: 48, y: 48), control2: CGPoint(x: 35.2, y: 44))
+    bank.addQuadCurve(to: CGPoint(x: 32.3, y: 29), control: CGPoint(x: 30, y: 29))
+    bank.closeSubpath()
+    return bank
+}()
+
+private let tileGradient = CGGradient(colorsSpace: rgb,
+    colors: [color(0x416CE3), color(0x2847B7), color(0x202C79)] as CFArray,
+    locations: [0, 0.51, 1])!
+private let lowerGradient = CGGradient(colorsSpace: rgb,
+    colors: [color(0x83DDF7), color(0xDDF3FF)] as CFArray, locations: [0, 1])!
+
+private func drawBanks(in context: CGContext, gap: CGFloat, monochrome: Bool) {
     context.saveGState()
-    defer { context.restoreGState() }
-    context.translateBy(x: box.minX, y: box.minY)
-    context.scaleBy(x: box.width / 100, y: box.height / 100)
-    context.setStrokeColor(ink)
-    context.setLineCap(.round)
-    context.setLineJoin(.round)
-    context.setLineWidth(small ? 7.4 : 5.6)
-    context.strokeEllipse(in: CGRect(x: 10, y: 10, width: 80, height: 80))
+    context.translateBy(x: 0, y: -gap)
+    context.setFillColor(monochrome ? color(0) : color(0xF8FBFF))
+    context.addPath(upperBank)
+    context.fillPath()
+    context.restoreGState()
 
-    context.setLineWidth(small ? 6.7 : 5.2)
-    context.move(to: CGPoint(x: 12.6, y: 35.8))
-    context.addCurve(to: CGPoint(x: 49.5, y: 35.8),
-                     control1: CGPoint(x: 26.0, y: 44.4), control2: CGPoint(x: 35.8, y: 44.9))
-    context.addCurve(to: CGPoint(x: 87.4, y: 35.8),
-                     control1: CGPoint(x: 63.0, y: 26.9), control2: CGPoint(x: 73.7, y: 26.9))
-    context.strokePath()
-
-    context.setLineWidth(small ? 7.8 : 6.3)
-    context.move(to: CGPoint(x: 49.0, y: 74.2))
-    context.addLine(to: CGPoint(x: 49.0, y: 52.8))
-    context.addLine(to: CGPoint(x: 63.2, y: 61.2))
-    context.strokePath()
+    var halfTurn = CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 128, ty: 128 + gap)
+    context.saveGState()
+    context.addPath(upperBank.copy(using: &halfTurn)!)
+    if monochrome {
+        context.setFillColor(color(0))
+        context.fillPath()
+    } else {
+        context.clip()
+        context.drawLinearGradient(lowerGradient, start: CGPoint(x: 62, y: 58),
+                                   end: CGPoint(x: 84, y: 99),
+                                   options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    }
+    context.restoreGState()
 }
 
 private func renderIcon(pixels: Int) throws -> CGImage {
@@ -42,20 +65,28 @@ private func renderIcon(pixels: Int) throws -> CGImage {
                                   bitsPerComponent: 8, bytesPerRow: pixels * 4, space: rgb,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     else { throw CocoaError(.coderInvalidValue) }
-    let size = CGFloat(pixels)
-    context.scaleBy(x: size / 1024, y: size / 1024)
-    let tile = CGRect(x: 84, y: 84, width: 856, height: 856)
-    let tilePath = CGPath(roundedRect: tile, cornerWidth: 190, cornerHeight: 190, transform: nil)
-    context.addPath(tilePath)
-    context.setFillColor(rgbColor(0.862, 0.929, 0.949))
-    context.fillPath()
+    let side = CGFloat(pixels)
+    context.translateBy(x: 0, y: side)
+    context.scaleBy(x: side / 128, y: -side / 128)
 
-    // At 16 and 32 px use more of the tile and a heavier optical master.
+    context.saveGState()
+    let tile = CGPath(roundedRect: CGRect(x: 9, y: 9, width: 110, height: 110),
+                      cornerWidth: 25, cornerHeight: 25, transform: nil)
+    context.addPath(tile)
+    context.clip()
+    context.drawLinearGradient(tileGradient, start: CGPoint(x: 22, y: 15),
+                               end: CGPoint(x: 103, y: 119),
+                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    context.restoreGState()
+
+    // Small Dock/Finder sizes get a larger mark and a wider central channel.
     let compact = pixels <= 32
-    let side: CGFloat = compact ? 750 : 709
-    let mark = CGRect(x: (1024 - side) / 2, y: (1024 - side) / 2, width: side, height: side)
-    drawMark(in: context, box: mark, ink: rgbColor(0.087, 0.216, 0.282), small: compact)
-
+    if compact {
+        context.translateBy(x: 64, y: 64)
+        context.scaleBy(x: 1.1, y: 1.1)
+        context.translateBy(x: -64, y: -64)
+    }
+    drawBanks(in: context, gap: compact ? 1.6 : 0, monochrome: false)
     guard let image = context.makeImage() else { throw CocoaError(.fileWriteUnknown) }
     return image
 }
@@ -76,7 +107,12 @@ private func renderTemplate() throws -> Data {
           let context = CGContext(consumer: consumer, mediaBox: &page, nil)
     else { throw CocoaError(.fileWriteUnknown) }
     context.beginPDFPage(nil)
-    drawMark(in: context, box: page, ink: rgbColor(0, 0, 0), small: true)
+    // Use the full menu-bar height. Preserve the channel as transparent paper
+    // so the same vector works over both light and dark system appearances.
+    context.translateBy(x: 9, y: 9)
+    context.scaleBy(x: 0.213, y: -0.213)
+    context.translateBy(x: -64, y: -64)
+    drawBanks(in: context, gap: 1.3, monochrome: true)
     context.endPDFPage()
     context.closePDF()
     return data as Data

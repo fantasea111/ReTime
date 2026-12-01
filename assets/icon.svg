@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128" width="1024" height="1024" role="img" aria-labelledby="name">
+  <title id="name">时溯 · 流水沙漏</title>
+  <defs>
+    <path id="bank" d="M32.3 29 L95.7 29 Q97.7 29 97.2 31 C94.7 43.7 80.8 51.8 68 57.4 C55.2 63 46.5 69 41.2 78 C42.5 67.6 50.4 61.6 49.2 54.8 C48 48 35.2 44 30.9 31.2 Q30 29 32.3 29 Z"/>
+    <linearGradient id="blue" gradientUnits="userSpaceOnUse" x1="22" y1="15" x2="103" y2="119">
+      <stop stop-color="#416ce3"/><stop offset=".51" stop-color="#2847b7"/><stop offset="1" stop-color="#202c79"/>
+    </linearGradient>
+    <linearGradient id="ice" gradientUnits="userSpaceOnUse" x1="62" y1="58" x2="84" y2="99">
+      <stop stop-color="#83ddf7"/><stop offset="1" stop-color="#ddf3ff"/>
+    </linearGradient>
+    <clipPath id="lower"><use xlink:href="#bank" transform="rotate(180 64 64)"/></clipPath>
+  </defs>
+  <rect x="9" y="9" width="110" height="110" rx="25" fill="url(#blue)"/>
+  <use xlink:href="#bank" fill="#f8fbff"/>
+  <rect x="29" y="49" width="70" height="51" fill="url(#ice)" clip-path="url(#lower)"/>
+</svg>

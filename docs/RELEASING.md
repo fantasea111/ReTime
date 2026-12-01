@@ -1,6 +1,6 @@
 # 发布时溯
 
-`pack/Info.plist` 定义应用显示名、版本和内部构建号。1.2.0 的构建号为 3。保留 `com.qishi.desktopreminders` 和历史数据目录，已有用户的提醒、草稿和偏好才会延续。
+`pack/Info.plist` 定义应用显示名、版本和内部构建号。1.2.1 的构建号为 4。保留 `com.qishi.desktopreminders` 和历史数据目录，已有用户的提醒、草稿和偏好才会延续。
 
 ## 本地验证
 
@@ -12,7 +12,7 @@
 (cd dist && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-`dist/` 包含可交给用户的应用 ZIP 和校验文件。重新制作 ZIP 或从预览版改为公证版时，可为同一版本传入新的输出目录，例如 `./scripts/release.sh dist/1.2.0-notarized`。默认构建使用 ad hoc 本机签名，适合开发预览。发布说明应标明实际签名与公证状态。
+`dist/` 包含可交给用户的应用 ZIP 和校验文件。重新制作 ZIP 或从预览版改为公证版时，可为同一版本传入新的输出目录，例如 `./scripts/release.sh dist/1.2.1-notarized`。默认构建使用 ad hoc 本机签名，适合开发预览。发布说明应标明实际签名与公证状态。
 
 如果需要在已登录图形桌面的 Mac 上复验小窗，可运行仓库中的 `tests/BoardSmoke.swift`。测试会短暂显示自己的窗口，使用测试清单采集截图。
 
@@ -36,4 +36,4 @@ SHISU_NOTARY_PROFILE='你的钥匙串配置名称' \
 
 ## GitHub Release
 
-常规 CI 检查源码和应用包。版本标签须和 `CFBundleShortVersionString` 对应，例如 `v1.2.0`。向 GitHub 推送对应标签后，发布工作流创建草稿并附上 ZIP 和 SHA-256 文件。维护者核对版本、附件及签名状态，再决定何时发布。若使用本机已公证的产物，ZIP 与校验文件应成对更新。[GitHub Releases 文档](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
+常规 CI 检查源码和应用包。版本标签须和 `CFBundleShortVersionString` 对应，例如 `v1.2.1`。向 GitHub 推送对应标签后，发布工作流创建草稿并附上 ZIP 和 SHA-256 文件。维护者核对版本、附件及签名状态，再决定何时发布。若使用本机已公证的产物，ZIP 与校验文件应成对更新。[GitHub Releases 文档](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
