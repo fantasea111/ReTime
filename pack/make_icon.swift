@@ -5,58 +5,70 @@ import UniformTypeIdentifiers
 
 private let rgb = CGColorSpace(name: CGColorSpace.sRGB)!
 
-private func color(_ hex: UInt32) -> CGColor {
-    let components = [CGFloat((hex >> 16) & 255) / 255, CGFloat((hex >> 8) & 255) / 255,
-                      CGFloat(hex & 255) / 255, 1]
-    return CGColor(colorSpace: rgb, components: components)!
-}
+private let paper = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+private let ink = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
 
-// Both banks use this contour in a 128-point, top-left-origin drawing.
-// Their half-turn symmetry defines the hourglass. The gap is the watercourse.
-private let upperBank: CGPath = {
-    let bank = CGMutablePath()
-    bank.move(to: CGPoint(x: 32.3, y: 29))
-    bank.addLine(to: CGPoint(x: 95.7, y: 29))
-    bank.addQuadCurve(to: CGPoint(x: 97.2, y: 31), control: CGPoint(x: 97.7, y: 29))
-    bank.addCurve(to: CGPoint(x: 68, y: 57.4),
-                  control1: CGPoint(x: 94.7, y: 43.7), control2: CGPoint(x: 80.8, y: 51.8))
-    bank.addCurve(to: CGPoint(x: 41.2, y: 78),
-                  control1: CGPoint(x: 55.2, y: 63), control2: CGPoint(x: 46.5, y: 69))
-    bank.addCurve(to: CGPoint(x: 49.2, y: 54.8),
-                  control1: CGPoint(x: 42.5, y: 67.6), control2: CGPoint(x: 50.4, y: 61.6))
-    bank.addCurve(to: CGPoint(x: 30.9, y: 31.2),
-                  control1: CGPoint(x: 48, y: 48), control2: CGPoint(x: 35.2, y: 44))
-    bank.addQuadCurve(to: CGPoint(x: 32.3, y: 29), control: CGPoint(x: 30, y: 29))
-    bank.closeSubpath()
-    return bank
+// Original 256-point paths shared by the app icon, editable SVG and menu template.
+private let dialAndWave: CGPath = {
+    let path = CGMutablePath()
+    path.move(to: CGPoint(x: 177, y: 74))
+    path.addCurve(to: CGPoint(x: 127, y: 54), control1: CGPoint(x: 164, y: 61), control2: CGPoint(x: 146, y: 54))
+    path.addCurve(to: CGPoint(x: 54, y: 128), control1: CGPoint(x: 86, y: 54), control2: CGPoint(x: 54, y: 87))
+    path.addCurve(to: CGPoint(x: 128, y: 202), control1: CGPoint(x: 54, y: 170), control2: CGPoint(x: 87, y: 202))
+    path.addCurve(to: CGPoint(x: 202, y: 128), control1: CGPoint(x: 169, y: 202), control2: CGPoint(x: 202, y: 169))
+    path.addCurve(to: CGPoint(x: 198, y: 106), control1: CGPoint(x: 202, y: 119), control2: CGPoint(x: 200, y: 111))
+    path.addCurve(to: CGPoint(x: 157, y: 148), control1: CGPoint(x: 196, y: 132), control2: CGPoint(x: 178, y: 148))
+    path.addCurve(to: CGPoint(x: 113, y: 132), control1: CGPoint(x: 140, y: 148), control2: CGPoint(x: 127, y: 141))
+    path.addCurve(to: CGPoint(x: 82, y: 126), control1: CGPoint(x: 101, y: 124), control2: CGPoint(x: 91, y: 122))
+    path.addCurve(to: CGPoint(x: 67, y: 141), control1: CGPoint(x: 75, y: 129), control2: CGPoint(x: 70, y: 134))
+    path.addCurve(to: CGPoint(x: 66, y: 128), control1: CGPoint(x: 66, y: 137), control2: CGPoint(x: 66, y: 132))
+    path.addCurve(to: CGPoint(x: 129, y: 65), control1: CGPoint(x: 66, y: 92), control2: CGPoint(x: 94, y: 65))
+    path.addCurve(to: CGPoint(x: 177, y: 74), control1: CGPoint(x: 147, y: 65), control2: CGPoint(x: 162, y: 69))
+    path.closeSubpath()
+    path.move(to: CGPoint(x: 72, y: 154))
+    path.addCurve(to: CGPoint(x: 110, y: 145), control1: CGPoint(x: 80, y: 139), control2: CGPoint(x: 95, y: 136))
+    path.addCurve(to: CGPoint(x: 154, y: 165), control1: CGPoint(x: 125, y: 154), control2: CGPoint(x: 136, y: 164))
+    path.addCurve(to: CGPoint(x: 183, y: 158), control1: CGPoint(x: 164, y: 166), control2: CGPoint(x: 175, y: 163))
+    path.addCurve(to: CGPoint(x: 128, y: 189), control1: CGPoint(x: 170, y: 178), control2: CGPoint(x: 150, y: 189))
+    path.addCurve(to: CGPoint(x: 72, y: 154), control1: CGPoint(x: 104, y: 189), control2: CGPoint(x: 82, y: 176))
+    path.closeSubpath()
+    return path
 }()
 
-private let tileGradient = CGGradient(colorsSpace: rgb,
-    colors: [color(0x416CE3), color(0x2847B7), color(0x202C79)] as CFArray,
-    locations: [0, 0.51, 1])!
-private let lowerGradient = CGGradient(colorsSpace: rgb,
-    colors: [color(0x83DDF7), color(0xDDF3FF)] as CFArray, locations: [0, 1])!
+private let needle: CGPath = {
+    let path = CGMutablePath()
+    path.move(to: CGPoint(x: 111, y: 127))
+    path.addCurve(to: CGPoint(x: 141, y: 105), control1: CGPoint(x: 119, y: 121), control2: CGPoint(x: 129, y: 114))
+    path.addCurve(to: CGPoint(x: 184, y: 79), control1: CGPoint(x: 155, y: 95), control2: CGPoint(x: 166, y: 87))
+    path.addCurve(to: CGPoint(x: 151, y: 116), control1: CGPoint(x: 173, y: 93), control2: CGPoint(x: 163, y: 105))
+    path.addCurve(to: CGPoint(x: 128, y: 136), control1: CGPoint(x: 143, y: 124), control2: CGPoint(x: 135, y: 131))
+    path.addCurve(to: CGPoint(x: 111, y: 127), control1: CGPoint(x: 122, y: 134), control2: CGPoint(x: 117, y: 130))
+    path.closeSubpath()
+    return path
+}()
 
-private func drawBanks(in context: CGContext, gap: CGFloat, monochrome: Bool) {
-    context.saveGState()
-    context.translateBy(x: 0, y: -gap)
-    context.setFillColor(monochrome ? color(0) : color(0xF8FBFF))
-    context.addPath(upperBank)
-    context.fillPath()
-    context.restoreGState()
-
-    var halfTurn = CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 128, ty: 128 + gap)
-    context.saveGState()
-    context.addPath(upperBank.copy(using: &halfTurn)!)
-    if monochrome {
-        context.setFillColor(color(0))
-        context.fillPath()
+private func drawMark(in context: CGContext, compact: Bool) {
+    context.setFillColor(ink)
+    context.addPath(dialAndWave)
+    if compact {
+        // Keep the outer sweep continuous at 1x without closing the wave trough.
+        context.setStrokeColor(ink)
+        context.setLineWidth(1.4)
+        context.setLineJoin(.round)
+        context.drawPath(using: .eoFillStroke)
     } else {
-        context.clip()
-        context.drawLinearGradient(lowerGradient, start: CGPoint(x: 62, y: 58),
-                                   end: CGPoint(x: 84, y: 99),
-                                   options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        context.fillPath(using: .evenOdd)
     }
+
+    context.saveGState()
+    if compact {
+        // Give the needle air above the wave and inset its tip from the dial.
+        context.translateBy(x: 147, y: 104)
+        context.scaleBy(x: 0.90, y: 0.90)
+        context.translateBy(x: -147, y: -108)
+    }
+    context.addPath(needle)
+    context.fillPath()
     context.restoreGState()
 }
 
@@ -67,28 +79,51 @@ private func renderIcon(pixels: Int) throws -> CGImage {
     else { throw CocoaError(.coderInvalidValue) }
     let side = CGFloat(pixels)
     context.translateBy(x: 0, y: side)
-    context.scaleBy(x: side / 128, y: -side / 128)
-
-    context.saveGState()
-    let tile = CGPath(roundedRect: CGRect(x: 9, y: 9, width: 110, height: 110),
-                      cornerWidth: 25, cornerHeight: 25, transform: nil)
+    context.scaleBy(x: side / 256, y: -side / 256)
+    let tile = CGPath(roundedRect: CGRect(x: 20, y: 20, width: 216, height: 216),
+                      cornerWidth: 49, cornerHeight: 49, transform: nil)
+    context.setFillColor(paper)
     context.addPath(tile)
-    context.clip()
-    context.drawLinearGradient(tileGradient, start: CGPoint(x: 22, y: 15),
-                               end: CGPoint(x: 103, y: 119),
-                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-    context.restoreGState()
+    context.fillPath()
 
-    // Small Dock/Finder sizes get a larger mark and a wider central channel.
     let compact = pixels <= 32
     if compact {
-        context.translateBy(x: 64, y: 64)
-        context.scaleBy(x: 1.1, y: 1.1)
-        context.translateBy(x: -64, y: -64)
+        context.translateBy(x: 128, y: 128)
+        context.scaleBy(x: 1.10, y: 1.10)
+        context.translateBy(x: -128, y: -128)
     }
-    drawBanks(in: context, gap: compact ? 1.6 : 0, monochrome: false)
+    drawMark(in: context, compact: compact)
     guard let image = context.makeImage() else { throw CocoaError(.fileWriteUnknown) }
     return image
+}
+
+// These master paths use integer control points and only M, C and Z commands.
+private func svgPath(_ path: CGPath) -> String {
+    var commands: [String] = []
+    path.applyWithBlock { element in
+        let points = element.pointee.points
+        func pair(_ index: Int) -> String {
+            "\(Int(points[index].x)) \(Int(points[index].y))"
+        }
+        switch element.pointee.type {
+        case .moveToPoint: commands.append("M" + pair(0))
+        case .addCurveToPoint: commands.append("C" + [pair(0), pair(1), pair(2)].joined(separator: " "))
+        case .closeSubpath: commands.append("Z")
+        default: preconditionFailure("Unsupported master contour")
+        }
+    }
+    return commands.joined(separator: " ")
+}
+
+private func renderSVG() -> String {
+    """
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024" role="img" aria-labelledby="name">
+      <title id="name">时溯 · 白底黑色环流图标</title>
+      <rect x="20" y="20" width="216" height="216" rx="49" fill="#fff"/>
+      <path fill="#000" fill-rule="evenodd" d="\(svgPath(dialAndWave))"/>
+      <path fill="#000" d="\(svgPath(needle))"/>
+    </svg>
+    """ + "\n"
 }
 
 private func png(_ image: CGImage) throws -> Data {
@@ -107,12 +142,11 @@ private func renderTemplate() throws -> Data {
           let context = CGContext(consumer: consumer, mediaBox: &page, nil)
     else { throw CocoaError(.fileWriteUnknown) }
     context.beginPDFPage(nil)
-    // Use the full menu-bar height. Preserve the channel as transparent paper
-    // so the same vector works over both light and dark system appearances.
+    // Only the mark is painted in this PDF. AppKit tints its alpha for the menu bar.
     context.translateBy(x: 9, y: 9)
-    context.scaleBy(x: 0.213, y: -0.213)
-    context.translateBy(x: -64, y: -64)
-    drawBanks(in: context, gap: 1.3, monochrome: true)
+    context.scaleBy(x: 0.102, y: -0.102)
+    context.translateBy(x: -128, y: -128)
+    drawMark(in: context, compact: true)
     context.endPDFPage()
     context.closePDF()
     return data as Data
@@ -173,3 +207,4 @@ for (points, standard, retina) in sizes {
 try block("icns", entries).write(to: output.appendingPathComponent("Shisu.icns"), options: .atomic)
 try renderTemplate().write(to: output.appendingPathComponent("ShisuMark.pdf"), options: .atomic)
 try png(renderIcon(pixels: 1024)).write(to: output.appendingPathComponent("Icon-1024.png"), options: .atomic)
+try renderSVG().write(to: output.appendingPathComponent("Icon.svg"), atomically: true, encoding: .utf8)
