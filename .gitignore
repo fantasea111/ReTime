@@ -1,0 +1,8 @@
+.DS_Store
+/.build/
+/build/
+/dist/
+*.p12
+*.p8
+*.keychain-db
+.env

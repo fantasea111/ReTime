@@ -1,0 +1,104 @@
+import AppKit
+import SwiftUI
+import UserNotifications
+
+#if DESKTOP_STUB
+struct BoardView: View {
+    let store: ReminderStore
+    let desktop: Desktop
+    var body: some View { Color.clear }
+}
+#endif
+
+@main
+struct DesktopChecks {
+    static func main() {
+        let primary = NSRect(x: 0, y: 65, width: 1280, height: 713)
+        let left = NSRect(x: -1536, y: 24, width: 1536, height: 900)
+        let original = NSRect(x: -1450, y: 100, width: 396, height: 365)
+        precondition(DesktopLayout.fitted(original, in: left) == original)
+        let recovered = DesktopLayout.fitted(original, in: primary)
+        precondition(primary.contains(recovered))
+        for (side, boundary) in [("left", left.minX), ("right", left.maxX)] {
+            let rail = DesktopLayout.rail(board: original, in: left, side: side)
+            precondition(left.contains(rail))
+            precondition(side == "left" ? rail.minX == boundary : rail.maxX == boundary)
+        }
+        let previousStandard = NSRect(x: -1450, y: 100, width: 396, height: 550)
+        let migratedStandard = DesktopLayout.panel(anchoredAt: previousStandard, compact: false, in: left)
+        precondition(migratedStandard.height == 365 && migratedStandard.minX == previousStandard.minX && migratedStandard.maxY == previousStandard.maxY)
+        let previousCompact = NSRect(x: -1450, y: 250, width: 396, height: 285)
+        let migratedCompact = DesktopLayout.panel(anchoredAt: previousCompact, compact: true, in: left)
+        precondition(migratedCompact.height == 222 && migratedCompact.maxY == previousCompact.maxY)
+        let compact = DesktopLayout.panel(anchoredAt: original, compact: true, in: left)
+        precondition(compact.width == 396 && compact.height == 222 && compact.maxY == original.maxY)
+        let restored = DesktopLayout.panel(anchoredAt: compact, compact: false, in: left)
+        precondition(restored == original)
+        let coldStart = DesktopLayout.panel(anchoredAt: NSRectFromString(NSStringFromRect(compact)), compact: true, in: left)
+        precondition(coldStart == compact)
+        let edge = DesktopLayout.rail(board: compact, in: left, side: "left")
+        precondition(edge.midY == compact.midY)
+        precondition(primary.contains(DesktopLayout.panel(anchoredAt: compact, compact: false, in: primary)))
+        print("PASS compact panel · fixed top edge, restore, saved frame, folded rail, changed display")
+        let short = DesktopLayout.toast(title: "开会", in: primary, side: "right")
+        let long = DesktopLayout.toast(title: String(repeating: "会议事项", count: 8), in: primary, side: "right")
+        let forced = DesktopLayout.toast(title: "第一行\n第二行", in: primary, side: "left")
+        precondition(short.height == 94 && long.height == 114 && forced.height == 114)
+        precondition(short.maxY == long.maxY && long.maxY == forced.maxY)
+        precondition(short.maxX == long.maxX && forced.minX == primary.minX + 33)
+        print("PASS compact due alert · one line, two lines, manual break, both anchors")
+        let tiny = NSRect(x: -40, y: 25, width: 300, height: 330)
+        precondition(DesktopLayout.fitted(original, in: tiny) == tiny)
+        let now = Date(timeIntervalSince1970: 10_000)
+        let future = now.addingTimeInterval(300)
+        let past = now.addingTimeInterval(-30)
+        let stale = DesktopDelivery.shouldCancel(inFutureBatch: false, requestedAt: future.timeIntervalSince1970, activeDue: past, now: now)
+        guard stale else { print("FAIL: future system request kept after moving due date to the past"); exit(1) }
+        precondition(!DesktopDelivery.shouldCancel(inFutureBatch: false, requestedAt: past.timeIntervalSince1970, activeDue: past, now: now))
+        precondition(DesktopDelivery.shouldCancel(inFutureBatch: false, requestedAt: future.timeIntervalSince1970, activeDue: nil, now: now))
+        precondition(DesktopDelivery.shouldCancel(inFutureBatch: false, requestedAt: future.timeIntervalSince1970, activeDue: future, now: now))
+        var first = Reminder(id: UUID(), title: "开会", due: past, completedAt: nil, createdAt: past)
+        let second = Reminder(id: UUID(), title: "复盘", due: now, completedAt: nil, createdAt: past)
+        precondition(DesktopDelivery.railSummary(first, now: now).contains("已到点"))
+        precondition(DesktopDelivery.railSummary(first, now: now).contains("开会"))
+        precondition(DesktopDelivery.railSummary(second, now: past).contains("下一件 · 今天"))
+        precondition(DesktopDelivery.railSummary(nil, now: now) == "没有待办")
+        print("PASS side tab preview · time, target, overdue, empty")
+        precondition(DesktopDelivery.authorized(.authorized) && DesktopDelivery.authorized(.provisional))
+        precondition(!DesktopDelivery.authorized(.denied) && !DesktopDelivery.authorized(.notDetermined))
+        precondition(DesktopDelivery.shouldAsk(.notDetermined, requested: false, hasTimedItem: true))
+        precondition(!DesktopDelivery.shouldAsk(.notDetermined, requested: true, hasTimedItem: true))
+        precondition(!DesktopDelivery.shouldAsk(.notDetermined, requested: false, hasTimedItem: false))
+        precondition(!DesktopDelivery.shouldAsk(.denied, requested: false, hasTimedItem: true))
+        precondition(DesktopDelivery.currentOccurrence(first, timestamp: past.timeIntervalSince1970))
+        precondition(!DesktopDelivery.currentOccurrence(first, timestamp: future.timeIntervalSince1970))
+        precondition(!DesktopDelivery.currentOccurrence(nil, timestamp: past.timeIntervalSince1970))
+        var finished = first
+        finished.completedAt = now
+        precondition(!DesktopDelivery.currentOccurrence(finished, timestamp: past.timeIntervalSince1970))
+        print("PASS system delivery policy · permission states, timed-only prompt, stale and completed actions")
+        var queue = DueQueue()
+        queue.refresh(items: [second, first], now: now)
+        precondition(queue.ids == [first.id, second.id])
+        queue.prioritize(second.id)
+        queue.refresh(items: [second, first], now: now)
+        precondition(queue.ids == [second.id, first.id])
+        queue.dismiss()
+        first.completedAt = now
+        queue.refresh(items: [second, first], now: now)
+        precondition(queue.ids.isEmpty)
+        first.completedAt = nil
+        queue.refresh(items: [second, first], now: now)
+        precondition(queue.ids.isEmpty)
+        first.due = future
+        queue.refresh(items: [first, second], now: future)
+        precondition(queue.ids == [first.id])
+        var relaunched = DueQueue()
+        relaunched.delivered = queue.delivered
+        relaunched.refresh(items: [second, first], now: future)
+        precondition(relaunched.ids.isEmpty)
+        print("PASS due queue · concurrent reminders, exact notification target, dismiss, undo, snooze, relaunch")
+        print("PASS notification cleanup · moved time, already firing, deleted, outside system batch")
+        print("PASS desktop layout · secondary screen, disconnected display, both edges, compact work area")
+    }
+}
