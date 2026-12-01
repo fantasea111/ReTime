@@ -14,10 +14,10 @@ enum Ink {
 }
 
 @MainActor
-enum ShisuBrand {
+enum ReTimeBrand {
   static let mark: NSImage = {
     let size = NSSize(width: 18, height: 18)
-    let bundled = Bundle.main.url(forResource: "ShisuMark", withExtension: "pdf")
+    let bundled = Bundle.main.url(forResource: "ReTimeMark", withExtension: "pdf")
       .flatMap { NSImage(contentsOf: $0) }
     let image = bundled ?? NSImage(size: size, flipped: false) { _ in
       NSColor.black.setStroke()
@@ -36,14 +36,14 @@ enum ShisuBrand {
     }
     image.size = size
     image.isTemplate = true
-    image.accessibilityDescription = "时溯"
+    image.accessibilityDescription = "ReTime"
     return image
   }()
 }
 
 struct DialMark: View {
   var body: some View {
-    Image(nsImage: ShisuBrand.mark)
+    Image(nsImage: ReTimeBrand.mark)
       .renderingMode(.template)
       .resizable().aspectRatio(contentMode: .fit)
       .frame(width: 18, height: 18)

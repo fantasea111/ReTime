@@ -58,13 +58,24 @@ private final class EdgeButton: NSButton {
             hands.line(to: NSPoint(x: center + 2.3, y: iconCenter.y - 1))
         }
         hands.stroke()
-        let textStyle: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .semibold),
-                                                        .foregroundColor: graphite]
-        let glyphs: [String] = isDue ? ["到", "点"] : ["时", "溯"]
-        for (index, glyph) in glyphs.enumerated() {
-            let text = NSAttributedString(string: glyph, attributes: textStyle)
-            let size = text.size()
-            text.draw(at: NSPoint(x: center - size.width / 2, y: bounds.midY + 1 - CGFloat(index) * 15))
+        if isDue {
+            for (index, glyph) in ["到", "点"].enumerated() {
+                let text = NSAttributedString(string: glyph, attributes: [
+                    .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: graphite
+                ])
+                text.draw(at: NSPoint(x: center - text.size().width / 2, y: bounds.midY + 1 - CGFloat(index) * 15))
+            }
+        } else {
+            let name = NSAttributedString(string: "ReTime", attributes: [
+                .font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: graphite
+            ])
+            NSGraphicsContext.saveGraphicsState()
+            let transform = NSAffineTransform()
+            transform.translateX(by: center, yBy: bounds.midY)
+            transform.rotate(byDegrees: side == "left" ? 90 : -90)
+            transform.concat()
+            name.draw(at: NSPoint(x: -name.size().width / 2, y: -name.size().height / 2))
+            NSGraphicsContext.restoreGraphicsState()
         }
         let direction: CGFloat = side == "left" ? 1 : -1
         let chevron = NSBezierPath()
@@ -129,7 +140,7 @@ enum DesktopLayout {
 }
 
 enum DesktopDelivery {
-    static let notificationTitle = "时溯 · 到点提醒"
+    static let notificationTitle = "ReTime · 到点提醒"
 
     static func matchesSchedule(_ request: UNNotificationRequest?, item: Reminder) -> Bool {
         guard let request else { return false }
@@ -306,7 +317,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         let initialFrame = DesktopLayout.panel(anchoredAt: candidate, compact: compact, in: screenBounds)
         let window = BoardPanel(contentRect: initialFrame,
                                 styleMask: [.borderless, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "时溯 · 桌面提醒"
+        window.title = "ReTime · 桌面提醒"
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = true
@@ -344,9 +355,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
 
     private func buildMenu() {
         let entry = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        entry.button?.image = ShisuBrand.mark
-        entry.button?.setAccessibilityLabel("时溯提醒")
-        entry.button?.toolTip = "时溯 · 桌面提醒"
+        entry.button?.image = ReTimeBrand.mark
+        entry.button?.setAccessibilityLabel("ReTime 提醒")
+        entry.button?.toolTip = "ReTime · 桌面提醒"
         let menu = NSMenu()
         for (title, action, key) in [("展开提醒清单", #selector(reveal), ""), ("快速记一件", #selector(focusEntry), "n"),
                                       ("收起到屏幕边缘", #selector(fold), "")] {
@@ -354,17 +365,17 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
             item.target = self
         }
         menu.addItem(.separator())
-        let quitItem = menu.addItem(withTitle: "退出时溯", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quitItem = menu.addItem(withTitle: "退出 ReTime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quitItem.target = NSApp
         entry.menu = menu
         status = entry
 
         let main = NSMenu()
-        let applicationItem = NSMenuItem(title: "时溯", action: nil, keyEquivalent: "")
-        let application = NSMenu(title: "时溯")
-        application.addItem(withTitle: "隐藏时溯", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h").target = NSApp
+        let applicationItem = NSMenuItem(title: "ReTime", action: nil, keyEquivalent: "")
+        let application = NSMenu(title: "ReTime")
+        application.addItem(withTitle: "隐藏 ReTime", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h").target = NSApp
         application.addItem(.separator())
-        application.addItem(withTitle: "退出时溯", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+        application.addItem(withTitle: "退出 ReTime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
         applicationItem.submenu = application
         main.addItem(applicationItem)
 
@@ -600,7 +611,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         let focused = store.items.first { $0.id == alertID && $0.completedAt == nil } ?? Agenda.ordered(store.items).first
         let summary = DesktopDelivery.railSummary(focused, now: Date())
         railButton.isDue = focused?.due.map { $0 <= Date() } ?? false
-        let label = "展开时溯 · " + summary
+        let label = "展开 ReTime · " + summary
         if railButton.toolTip != label {
             railButton.toolTip = label
             railButton.setAccessibilityLabel(label)
@@ -740,7 +751,7 @@ private struct DueToast: View {
 
 #if !DESKTOP_CHECKS
 @main
-struct ShisuApp {
+struct ReTimeApp {
     @MainActor static func main() {
         let app = NSApplication.shared
         let delegate = Desktop()

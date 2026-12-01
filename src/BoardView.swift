@@ -48,7 +48,8 @@ struct BoardView: View {
       HStack(spacing: 5) {
         HStack(spacing: 5) {
           DialMark()
-          Text("时溯").font(.system(size: 15, weight: .semibold))
+          Text("ReTime").font(.system(size: 15, weight: .semibold))
+            .fixedSize(horizontal: true, vertical: false)
         }.accessibilityElement(children: .combine)
         Spacer().frame(width: 7)
         ForEach(ListTab.allCases, id: \.self) { section in

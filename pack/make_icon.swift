@@ -118,7 +118,7 @@ private func svgPath(_ path: CGPath) -> String {
 private func renderSVG() -> String {
     """
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024" role="img" aria-labelledby="name">
-      <title id="name">时溯 · 白底黑色环流图标</title>
+      <title id="name">ReTime · 白底黑色环流图标</title>
       <rect x="20" y="20" width="216" height="216" rx="49" fill="#fff"/>
       <path fill="#000" fill-rule="evenodd" d="\(svgPath(dialAndWave))"/>
       <path fill="#000" d="\(svgPath(needle))"/>
@@ -204,7 +204,7 @@ for (points, standard, retina) in sizes {
     entries.append(block(standard, payload))
     entries.append(block(retina, try png(renderIcon(pixels: points * 2))))
 }
-try block("icns", entries).write(to: output.appendingPathComponent("Shisu.icns"), options: .atomic)
-try renderTemplate().write(to: output.appendingPathComponent("ShisuMark.pdf"), options: .atomic)
+try block("icns", entries).write(to: output.appendingPathComponent("ReTime.icns"), options: .atomic)
+try renderTemplate().write(to: output.appendingPathComponent("ReTimeMark.pdf"), options: .atomic)
 try png(renderIcon(pixels: 1024)).write(to: output.appendingPathComponent("Icon-1024.png"), options: .atomic)
 try renderSVG().write(to: output.appendingPathComponent("Icon.svg"), atomically: true, encoding: .utf8)

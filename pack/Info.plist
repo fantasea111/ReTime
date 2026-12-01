@@ -4,15 +4,15 @@
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
     <key>CFBundleLocalizations</key><array><string>zh-Hans</string></array>
-    <key>CFBundleDisplayName</key><string>时溯</string>
-    <key>CFBundleName</key><string>时溯</string>
-    <key>CFBundleExecutable</key><string>Shisu</string>
-    <key>CFBundleIconFile</key><string>Shisu.icns</string>
+    <key>CFBundleDisplayName</key><string>ReTime</string>
+    <key>CFBundleName</key><string>ReTime</string>
+    <key>CFBundleExecutable</key><string>ReTime</string>
+    <key>CFBundleIconFile</key><string>ReTime.icns</string>
     <key>CFBundleIdentifier</key><string>com.qishi.desktopreminders</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.2.2</string>
-    <key>CFBundleVersion</key><string>5</string>
+    <key>CFBundleShortVersionString</key><string>1.2.3</string>
+    <key>CFBundleVersion</key><string>6</string>
     <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><false/>

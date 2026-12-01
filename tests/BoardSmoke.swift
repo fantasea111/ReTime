@@ -67,7 +67,7 @@ struct BoardSmoke {
     }
 
 
-    static let windowTitle = "时溯 · 独立窗口测试"
+    static let windowTitle = "ReTime · 独立窗口测试"
 
     static func attribute(_ item: AXUIElement, _ key: String) -> AnyObject? {
         var result: AnyObject?

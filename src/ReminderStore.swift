@@ -32,7 +32,7 @@ final class ReminderStore: ObservableObject {
             items = try Self.decode(data)
             lastFileData = data
         } catch {
-            errorMessage = "无法读取本机事项。请检查数据文件后重新打开时溯。"
+            errorMessage = "无法读取本机事项。请检查数据文件后重新打开 ReTime。"
         }
     }
 

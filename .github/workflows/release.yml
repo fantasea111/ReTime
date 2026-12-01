@@ -26,9 +26,9 @@ jobs:
       - name: Pass verified files to the draft job
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: shisu-release
+          name: retime-release
           path: |
-            dist/Shisu-*-macOS-universal.zip
+            dist/ReTime-*-macOS-universal.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 5
@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: shisu-release
+          name: retime-release
           path: assets
       - name: Create or verify this commit's draft
         working-directory: assets
@@ -51,15 +51,15 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          archive="Shisu-$version-macOS-universal.zip"
+          archive="ReTime-$version-macOS-universal.zip"
           test -f "$archive"
           sha256sum --check SHA256SUMS.txt
-          marker="<!-- shisu-release:$GITHUB_SHA -->"
+          marker="<!-- retime-release:$GITHUB_SHA -->"
           if current="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft,body 2>/dev/null)"; then
             jq -e --arg marker "$marker" '.isDraft and (.body | contains($marker))' <<< "$current" > /dev/null
             # A maintainer may have replaced both assets with a notarized build.
             # Keep that pair when its own checksum matches. An incomplete draft needs review.
-            existing="$(mktemp -d "$RUNNER_TEMP/shisu-existing.XXXXXXXX")"
+            existing="$(mktemp -d "$RUNNER_TEMP/retime-existing.XXXXXXXX")"
             gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir "$existing" \
               --pattern "$archive" --pattern SHA256SUMS.txt
             (
@@ -69,7 +69,7 @@ jobs:
             ) || { echo "Existing draft assets are incomplete or inconsistent. They have been preserved." >&2; exit 1; }
             echo 'Existing draft and verified assets preserved.'
           else
-            notes="$RUNNER_TEMP/shisu-release.md"
+            notes="$RUNNER_TEMP/retime-release.md"
             {
               echo '适用于运行 macOS 13 或更高版本的 Apple Silicon 与 Intel Mac。'
               echo
@@ -77,6 +77,6 @@ jobs:
               echo
               echo "$marker"
             } > "$notes"
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-              --title "时溯 $version" --notes-file "$notes" "$archive" SHA256SUMS.txt
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease \
+              --title "ReTime $version" --notes-file "$notes" "$archive" SHA256SUMS.txt
           fi

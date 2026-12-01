@@ -12,7 +12,8 @@ if files.fileExists(atPath: destination, isDirectory: &isDirectory) {
     guard isDirectory.boolValue, isLink == nil, let bytes = try? Data(contentsOf: plist),
           let info = (try? PropertyListSerialization.propertyList(from: bytes, format: nil)) as? [String: Any],
           info["CFBundleIdentifier"] as? String == "com.qishi.desktopreminders",
-          info["CFBundleExecutable"] as? String == "Shisu" else {
+          let installedExecutable = info["CFBundleExecutable"] as? String,
+          ["ReTime", "Shisu"].contains(installedExecutable) else {
         fputs("The destination belongs to a different item. Select an empty build directory.\n", stderr)
         exit(1)
     }
