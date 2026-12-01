@@ -9,9 +9,10 @@ var isDirectory: ObjCBool = false
 if files.fileExists(atPath: destination, isDirectory: &isDirectory) {
     let isLink = try? files.destinationOfSymbolicLink(atPath: destination)
     let plist = URL(fileURLWithPath: destination).appendingPathComponent("Contents/Info.plist")
-    let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: plist), format: nil) as? [String: Any]
-    guard isDirectory.boolValue, isLink == nil, info?["CFBundleIdentifier"] as? String == "com.qishi.desktopreminders",
-          info?["CFBundleExecutable"] as? String == "Shisu" else {
+    guard isDirectory.boolValue, isLink == nil, let bytes = try? Data(contentsOf: plist),
+          let info = (try? PropertyListSerialization.propertyList(from: bytes, format: nil)) as? [String: Any],
+          info["CFBundleIdentifier"] as? String == "com.qishi.desktopreminders",
+          info["CFBundleExecutable"] as? String == "Shisu" else {
         fputs("The destination belongs to a different item. Select an empty build directory.\n", stderr)
         exit(1)
     }
