@@ -10,10 +10,10 @@
 
 使用 macOS 13 或更新版本。Universal 2 发布包同时包含 Apple 芯片和 Intel 版本。
 
-1. 获取版本对应的 `Shisu-1.2.2-macOS-universal.zip`。如果同时下载了 `SHA256SUMS.txt`，可在下载目录运行 `shasum -a 256 -c SHA256SUMS.txt` 校验文件。
+1. [下载时溯 1.2.2 预览版（Mac ZIP）](https://github.com/fantasea111/ReTime/releases/download/v1.2.2/Shisu-1.2.2-macOS-universal.zip)。如需校验，另存[同一发行版的 SHA-256 校验文件](https://github.com/fantasea111/ReTime/releases/download/v1.2.2/SHA256SUMS.txt)，在下载目录运行 `shasum -a 256 -c SHA256SUMS.txt` 校验文件。
 2. 解压，将「时溯.app」拖入「应用程序」，双击打开。运行期间可从程序坞、菜单栏或屏幕侧签回到清单。
 
-当前准备的 1.2.2 预览包使用 ad hoc 临时签名，尚未经过 Apple 公证。从网络下载时 macOS 可能限制打开；也可以按下方步骤从源码构建。后续发行包的签名状态见对应发布说明。
+1.2.2 预览包使用 ad hoc 临时签名，尚未经过 Apple 公证。从网络下载时 macOS 可能限制打开；也可以按下方步骤从源码构建。本版的首次打开步骤见[预览版发布说明](https://github.com/fantasea111/ReTime/releases/tag/v1.2.2)。
 
 ## 日常使用
 
