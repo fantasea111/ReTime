@@ -4,6 +4,8 @@
 
 ReTime 是一款给 Mac 桌面用的提醒清单。输入「明天 09:30 开会」，按回车就记好了。半透明小窗可以常驻桌面，也可以收进屏幕边缘。做完一件，勾掉它，下一件就会排到前面。
 
+**作者**　[fantasea111](https://github.com/fantasea111) 和 Codex
+
 **[下载 ReTime 1.2.3 预览版 · macOS DMG](https://github.com/fantasea111/ReTime/releases/download/v1.2.3/ReTime-1.2.3-macOS-universal.dmg)**　·　[备用 ZIP 下载](https://github.com/fantasea111/ReTime/releases/download/v1.2.3/ReTime-1.2.3-macOS-universal.zip)　·　[版本说明](https://github.com/fantasea111/ReTime/releases/tag/v1.2.3)
 
 适用于 macOS 13 及以上版本。一个 Universal 2 安装包同时支持 Apple 芯片和 Intel Mac。
