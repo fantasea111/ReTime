@@ -43,7 +43,8 @@ namespace ReTime
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
             MaximumSize = Size.Empty;
             board.BackColor = header.BackColor = Paper.Surface;
-            brand.Text = "ReTime"; brand.Font = Paper.Brand; brand.TextAlign = ContentAlignment.MiddleLeft;
+            brand.Name = "brandName"; brand.Text = "ReTime"; brand.Font = Paper.Brand;
+            brand.AutoSize = true; brand.TextAlign = ContentAlignment.MiddleLeft;
             brandIcon.Image = Icon.ToBitmap(); brandIcon.SizeMode = PictureBoxSizeMode.Zoom;
             AttachDrag(header); AttachDrag(brand); AttachDrag(brandIcon);
             pending = Paper.TextButton("pendingTab","待办",(s,e)=>SwitchTab(false));
@@ -126,8 +127,10 @@ namespace ReTime
             if(prefs.Folded) return;
             int inner=w-2;
             BoundsOf(header,0,0,inner,48);
-            BoundsOf(brandIcon,12,14,20,20); BoundsOf(brand,35,4,72,40);
-            BoundsOf(pending,112,6,52,36); BoundsOf(completed,167,6,72,36);
+            BoundsOf(brandIcon,12,14,20,20);
+            brand.Location = new Point(P(35), (header.Height - brand.Height) / 2);
+            int firstTab = (int)Math.Ceiling(brand.Right * 96.0 / DeviceDpi) + 7;
+            BoundsOf(pending,firstTab,6,52,36); BoundsOf(completed,firstTab+55,6,72,36);
             BoundsOf(compactButton,inner-132,8,29,32); BoundsOf(settingsButton,inner-101,8,29,32);
             BoundsOf(layerButton,inner-70,8,29,32); BoundsOf(foldButton,inner-39,8,29,32);
             bool alertVisible=alert!=null;

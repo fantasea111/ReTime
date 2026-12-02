@@ -37,6 +37,9 @@ namespace ReTime
             {
                 form.Show();
                 Pump(250);
+                var brand = ControlOf<Label>(form, "brandName");
+                Require(brand.Width >= brand.PreferredWidth && brand.Right <= ControlOf<Button>(form, "pendingTab").Left,
+                    "Title clipped by the pending tab.");
                 var input = ControlOf<TextBox>(form, "captureInput");
                 var submit = ControlOf<Button>(form, "addButton");
                 input.Text = "明天 09:30 开会";

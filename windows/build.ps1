@@ -24,7 +24,7 @@ if ($Test) {
 }
 $setup = Join-Path $OutputDirectory "ReTime-$version-Windows-x64-Setup.exe"
 $app = Join-Path $appOutput 'ReTime.exe'
-& $nsis '/WX' "/DVERSION=$version" "/DAPP_EXE=$app" "/DSETUP_EXE=$setup" (Join-Path $PSScriptRoot 'installer\ReTime.nsi')
+& $nsis '/WX' '/INPUTCHARSET' 'UTF8' "/DVERSION=$version" "/DAPP_EXE=$app" "/DSETUP_EXE=$setup" (Join-Path $PSScriptRoot 'installer\ReTime.nsi')
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $setup)) { throw 'Installer build failed.' }
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$setup.sha256", "$hash  $([IO.Path]::GetFileName($setup))" + [char]10)
