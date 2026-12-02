@@ -6,3 +6,6 @@
 *.p8
 *.keychain-db
 .env
+/windows/**/bin/
+/windows/**/obj/
+/windows/dist/

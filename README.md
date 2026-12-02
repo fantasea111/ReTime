@@ -2,7 +2,7 @@
 
 <a href="assets/icon.svg"><img src="assets/icon.png" width="80" height="80" alt="ReTime 白底黑色水波与指针图标"></a>
 
-ReTime 是一款给 Mac 桌面用的提醒清单。输入「明天 09:30 开会」，按回车就记好了。半透明小窗可以常驻桌面，也可以收进屏幕边缘。做完一件，勾掉它，下一件就会排到前面。
+ReTime 是一款桌面提醒清单，提供 macOS 和 Windows 版本。输入「明天 09:30 开会」，按回车就记好了。半透明小窗可以常驻桌面，也可以收进屏幕边缘。做完一件，勾掉它，下一件就会排到前面。
 
 **作者**　[fantasea111](https://github.com/fantasea111)（产品设计、使用体验反馈与图标定稿）和 Codex（开发与测试）
 
@@ -12,7 +12,15 @@ ReTime 是一款给 Mac 桌面用的提醒清单。输入「明天 09:30 开会�
 
 <img src="assets/screenshot.png" width="396" alt="ReTime 桌面小窗，左侧列出提醒时间，右侧是事项和完成按钮，底部可以直接输入下一件事">
 
-## 安装和首次打开
+## Windows 安装和使用
+
+Windows 1.3.0 预览版适用于 Windows 10 22H2 和 Windows 11 的 64 位 x64 设备。双击 `ReTime-1.3.0-Windows-x64-Setup.exe`，按向导安装，再从开始菜单打开 ReTime。安装使用当前用户的账户。测试分支的 Windows Actions 任务通过后，可在任务页面的 Artifacts 下载包含安装程序的压缩包。[Windows 构建记录](https://github.com/fantasea111/ReTime/actions/workflows/windows.yml)
+
+试着输入「明天 09:30 开会」并按回车。右上角的叠层按钮切换置底与置顶，旁边的收起按钮把清单收进屏幕边缘。在任务栏通知区域单击 ReTime 图标可以找回清单。需要到点提醒时，请让程序保持运行，收起成侧签也可以。电脑休眠或应用已退出时，待处理的过期事项会在唤醒或重新打开后提醒。
+
+事项、草稿和偏好保存在 `%LOCALAPPDATA%\ReTime\data`。升级时从托盘菜单退出，再运行新安装包。Windows 的「已安装的应用」可以卸载 ReTime，卸载后仍会保留本机事项。Windows 开发者可使用 .NET SDK、.NET Framework 4.8 参考程序集及 NSIS 3，在 PowerShell 中执行 `./windows/build.ps1 -Test` 构建并检查安装包。
+
+## macOS 安装和首次打开
 
 1. 下载并双击 `ReTime-1.2.3-macOS-universal.dmg`。如果正在使用旧版，先按 `⌘Q` 退出旧应用。
 2. 在打开的磁盘窗口中，把 `ReTime.app` 拖到同一窗口的「应用程序」（Applications）文件夹。升级同名应用时，按访达提示选择「替换」。

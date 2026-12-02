@@ -1,0 +1,47 @@
+name: Windows installer
+on:
+  push:
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows.yml'
+      - 'LICENSE'
+  pull_request:
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows.yml'
+      - 'LICENSE'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+      - name: Install NSIS
+        shell: pwsh
+        run: choco install nsis --yes --no-progress
+      - name: Build and exercise the Windows reminder board
+        shell: pwsh
+        run: ./windows/build.ps1 -Test
+      - name: Install, launch, upgrade and uninstall on Windows
+        shell: pwsh
+        run: |
+          $setup = Get-Item windows/dist/ReTime-*-Windows-x64-Setup.exe
+          ./windows/installer/test-install.ps1 -Setup $setup.FullName -App windows/dist/app/ReTime.exe
+          $hash = (Get-FileHash -LiteralPath $setup.FullName).Hash.ToLowerInvariant()
+          "Verified Windows installer SHA-256 $hash" >> $env:GITHUB_STEP_SUMMARY
+      - name: Save tested installer and desktop preview
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ReTime-Windows-x64
+          path: |
+            windows/dist/ReTime-*-Windows-x64-Setup.exe
+            windows/dist/ReTime-*-Windows-x64-Setup.exe.sha256
+            windows/dist/board.png
+          if-no-files-found: error
+          retention-days: 14
