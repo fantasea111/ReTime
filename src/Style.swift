@@ -51,6 +51,24 @@ struct DialMark: View {
   }
 }
 
+extension WindowPlacement {
+  var title: String {
+    switch self {
+    case .top: return "置顶"
+    case .normal: return "普通"
+    case .bottom: return "置底"
+    }
+  }
+
+  var symbol: String {
+    switch self {
+    case .top: return "square.3.layers.3d.top.filled"
+    case .normal: return "square.3.layers.3d"
+    case .bottom: return "square.3.layers.3d.bottom.filled"
+    }
+  }
+}
+
 struct ToolIcon: View {
   var symbol: String
   var label: String

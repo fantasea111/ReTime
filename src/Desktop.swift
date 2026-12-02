@@ -139,6 +139,28 @@ enum DesktopLayout {
     }
 }
 
+enum WindowPlacement: String, CaseIterable {
+    case top, normal, bottom
+
+    var level: NSWindow.Level {
+        switch self {
+        case .top: return .floating
+        case .normal: return .normal
+        case .bottom:
+            // Keep the panel clickable above Finder's desktop, below application windows.
+            return NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        }
+    }
+
+    init(defaults: UserDefaults) {
+        if let saved = defaults.string(forKey: "desk.placement"), let placement = Self(rawValue: saved) {
+            self = placement
+        } else {
+            self = (defaults.object(forKey: "desk.pinned") as? Bool ?? true) ? .top : .normal
+        }
+    }
+}
+
 enum DesktopDelivery {
     static let notificationTitle = "ReTime · 到点提醒"
 
@@ -217,14 +239,19 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     init(store: ReminderStore? = nil, defaults: UserDefaults = .standard) {
         self.store = store ?? ReminderStore()
         self.defaults = defaults
+        self.placement = WindowPlacement(defaults: defaults)
         super.init()
     }
 
     @Published var opacity: Double = 0.83 {
         didSet { defaults.set(opacity, forKey: "desk.opacity"); applyStyle() }
     }
-    @Published var pinned = true {
-        didSet { defaults.set(pinned, forKey: "desk.pinned"); applyStyle() }
+    @Published var placement: WindowPlacement {
+        didSet {
+            defaults.set(placement.rawValue, forKey: "desk.placement")
+            applyPlacement()
+            updateFallback()
+        }
     }
     @Published var compact = false {
         didSet {
@@ -248,6 +275,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     private var railButton: EdgeButton?
     private var status: NSStatusItem?
     private var folded = false
+    private var temporarilyRevealed = false
     private var subscription: AnyCancellable?
     private var wakeSubscription: AnyCancellable?
     private var timer: Timer?
@@ -272,7 +300,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     func applicationDidFinishLaunching(_ notification: Notification) {
         let savedOpacity = defaults.object(forKey: "desk.opacity") as? Double
         opacity = min(1, max(0.5, savedOpacity ?? 0.83))
-        pinned = defaults.object(forKey: "desk.pinned") as? Bool ?? true
         compact = defaults.bool(forKey: "desk.compact")
         side = defaults.string(forKey: "desk.side") == "left" ? "left" : "right"
         queue.delivered = defaults.dictionary(forKey: "desk.delivered") as? [String: Double] ?? [:]
@@ -284,6 +311,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
             openNotification(item)
         } else if defaults.bool(forKey: "desk.folded") {
             fold()
+        } else if placement == .bottom {
+            board?.orderFront(nil)
         } else {
             reveal()
         }
@@ -323,7 +352,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         window.hasShadow = true
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.isMovableByWindowBackground = true
         let root = NSHostingView(rootView: BoardView(store: store, desktop: self).defaultAppStorage(defaults))
         if #available(macOS 13.0, *) { root.sizingOptions = [] }
@@ -334,6 +362,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         window.setFrame(initialFrame, display: false)
         window.delegate = self
         board = window
+        applyPlacement()
 
         let tab = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         tab.isOpaque = false
@@ -360,7 +389,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         entry.button?.toolTip = "ReTime · 桌面提醒"
         let menu = NSMenu()
         for (title, action, key) in [("展开提醒清单", #selector(reveal), ""), ("快速记一件", #selector(focusEntry), "n"),
-                                      ("收起到屏幕边缘", #selector(fold), "")] {
+                                      ("收起到屏幕边缘", #selector(fold), ""), ("将清单置顶", #selector(pinBoard), "")] {
             let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
             item.target = self
         }
@@ -414,7 +443,25 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     private func applyStyle() {
         railButton?.surfaceOpacity = opacity
         board?.alphaValue = 1
-        board?.level = pinned ? .floating : .normal
+    }
+
+    func togglePlacement() {
+        placement = placement == .bottom ? .top : .bottom
+    }
+
+    private func applyPlacement(temporaryReveal: Bool = false) {
+        temporarilyRevealed = temporaryReveal && placement == .bottom
+        let effective = temporarilyRevealed ? WindowPlacement.normal : placement
+        var behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        // A desktop window remains in place when macOS shows the desktop.
+        if effective == .bottom { behavior.insert(.stationary) }
+        board?.collectionBehavior = behavior
+        board?.level = effective.level
+    }
+
+    @objc private func pinBoard() {
+        placement = .top
+        reveal()
     }
 
     private func positionRail() {
@@ -426,6 +473,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
 
     @objc func fold() {
         guard let board else { return }
+        applyPlacement()
         positionRail()
         rail?.orderFrontRegardless()
         board.orderOut(nil)
@@ -441,6 +489,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         rail?.orderOut(nil)
         folded = false
         defaults.set(false, forKey: "desk.folded")
+        // An explicit reveal must make quick entry and notification actions reachable,
+        // even when another app completely covers the desktop layer.
+        if placement == .bottom { applyPlacement(temporaryReveal: true) }
         NSApp.activate(ignoringOtherApps: true)
         board.makeKeyAndOrderFront(nil)
         toast?.orderOut(nil)
@@ -476,6 +527,11 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
 
     func applicationDidBecomeActive(_ notification: Notification) {
         if board != nil { syncSoon() }
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        if temporarilyRevealed { applyPlacement() }
+        updateFallback()
     }
 
     func setReminderNotifications() {
@@ -622,7 +678,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     private func updateFallback() {
         refreshRail()
         guard let id = alertID, let item = store.items.first(where: { $0.id == id }),
-              folded || board?.isMiniaturized == true || !pinned && NSApp.isActive == false,
+              folded || board?.isMiniaturized == true ||
+                  placement != .top && (!NSApp.isActive || board?.occlusionState.contains(.visible) == false),
               !allowSystem || planned[id.uuidString] != item.due?.timeIntervalSince1970,
               let frame = board?.frame, let bounds = screen(for: frame)?.visibleFrame else {
             toast?.orderOut(nil)

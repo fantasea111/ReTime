@@ -12,7 +12,42 @@ struct BoardView: View {
 
 @main
 struct DesktopChecks {
+    @MainActor
+    static func checkWindowPlacement() {
+        let name = "ReTime.DesktopChecks." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let fixture = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        let store = ReminderStore(directory: fixture)
+        defer { try? FileManager.default.removeItem(at: fixture) }
+        func launch() -> Desktop { Desktop(store: store, defaults: defaults) }
+
+        precondition(launch().placement == .top)
+        defaults.set(true, forKey: "desk.pinned")
+        precondition(launch().placement == .top)
+        defaults.set(false, forKey: "desk.pinned")
+        let desktop = launch()
+        precondition(desktop.placement == .normal)
+        precondition(desktop.placement.level == .normal)
+
+        desktop.togglePlacement()
+        precondition(desktop.placement == .bottom && launch().placement == .bottom)
+        let bottom = desktop.placement.level.rawValue
+        precondition(bottom < NSWindow.Level.normal.rawValue)
+        precondition(bottom > Int(CGWindowLevelForKey(.desktopIconWindow)))
+        desktop.togglePlacement()
+        precondition(desktop.placement == .top && launch().placement == .top)
+        precondition(desktop.placement.level == .floating)
+        desktop.togglePlacement()
+        precondition(desktop.placement == .bottom)
+        desktop.placement = .normal
+        precondition(launch().placement == .normal)
+        print("PASS window placement · legacy pinned preferences, both toolbar directions, desktop layer, relaunch")
+    }
+
+    @MainActor
     static func main() {
+        checkWindowPlacement()
         let primary = NSRect(x: 0, y: 65, width: 1280, height: 713)
         let left = NSRect(x: -1536, y: 24, width: 1536, height: 900)
         let original = NSRect(x: -1450, y: 100, width: 396, height: 365)

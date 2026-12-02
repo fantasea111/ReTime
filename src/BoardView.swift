@@ -65,6 +65,7 @@ struct BoardView: View {
               Text(String(section == .pending ? pending.count : completed.count))
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
             }.font(.system(size: 12, weight: selected ? .semibold : .regular))
+              .lineLimit(1).fixedSize(horizontal: true, vertical: false)
               .foregroundStyle(selected ? boardText : secondaryText)
               .padding(.horizontal, 4).frame(height: 32)
               .overlay(alignment: .bottom) {
@@ -88,6 +89,14 @@ struct BoardView: View {
         .popover(isPresented: $settings, arrowEdge: .bottom) {
           DeskSettings(desktop: desktop) { settings = false }
         }
+        let placement = desktop.placement
+        let placementAction = placement == .bottom ? "将清单置顶" : "将清单置底"
+        ToolIcon(
+          symbol: placement.symbol, label: "当前\(placement.title)，点击\(placementAction)",
+          color: secondaryText, action: desktop.togglePlacement
+        )
+        .accessibilityLabel("窗口层级").accessibilityValue(placement.title)
+        .accessibilityHint(placementAction).accessibilityIdentifier("qishi.placement")
         ToolIcon(
           symbol: desktop.side == "left" ? "sidebar.left" : "sidebar.right", label: "收起到屏幕边缘",
           color: secondaryText

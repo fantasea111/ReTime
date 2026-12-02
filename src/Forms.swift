@@ -62,7 +62,11 @@ struct DeskSettings: View {
       }
       Divider()
       Toggle("紧凑悬浮", isOn: $desktop.compact).toggleStyle(.switch)
-      Toggle("保持窗口置顶", isOn: $desktop.pinned).toggleStyle(.switch)
+      Picker("窗口层级", selection: $desktop.placement) {
+        ForEach(WindowPlacement.allCases, id: \.self) { placement in
+          Text(placement.title).tag(placement)
+        }
+      }.pickerStyle(.segmented)
       VStack(alignment: .leading, spacing: 6) {
         HStack {
           Text("背景不透明度")

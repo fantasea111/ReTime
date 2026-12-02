@@ -191,6 +191,7 @@ struct BoardSmoke {
         let row = try localFrame(rowTitle), tab = try localFrame("qishi.tab.pending")
         let input = try localFrame("qishi.capture.input"), settings = try localFrame("qishi.settings")
         let compact = try localFrame("qishi.compact"), fold = try localFrame("qishi.fold")
+        let placement = try localFrame("qishi.placement")
         let doneTab = try localFrame("qishi.tab.done")
         let size = window.frame.size
         let scale = CGAffineTransform(scaleX: 2, y: 2)
@@ -248,9 +249,9 @@ struct BoardSmoke {
             let hintRect = CGRect(x: input.minX + 3, y: input.midY - 7,
                                   width: min(138, input.width - 6), height: 14)
             let hintRatio = try contrast(bitmap, rect: hintRect.applying(scale))
-            let tools = try [compact, settings, fold].map { try contrast(bitmap, rect: $0.applying(scale)) }
-            print(String(format: "%@%% %@: surface %.3f, row %.2f, day %.2f, tab %.2f, hint %.2f, compact %.2f, settings %.2f, fold %.2f",
-                         tag, name, surface.redComponent, rowRatio, dayRatio, tabRatio, hintRatio, tools[0], tools[1], tools[2]))
+            let tools = try [compact, settings, placement, fold].map { try contrast(bitmap, rect: $0.applying(scale)) }
+            print(String(format: "%@%% %@: surface %.3f, row %.2f, day %.2f, tab %.2f, hint %.2f, compact %.2f, settings %.2f, placement %.2f, fold %.2f",
+                         tag, name, surface.redComponent, rowRatio, dayRatio, tabRatio, hintRatio, tools[0], tools[1], tools[2], tools[3]))
             try require(min(rowRatio, dayRatio, tabRatio, hintRatio) >= 4.5, "文字在 " + tag + "% " + name + " 背景下对比不足")
             try require((tools.min() ?? 0) >= 3.0, "操作图标在 " + tag + "% " + name + " 背景下对比不足")
         }
@@ -300,6 +301,21 @@ struct BoardSmoke {
         for id in ["qishi.tab.pending","qishi.tab.done","qishi.capture.add","qishi.settings","qishi.fold"] {
             _ = try lookup(id)
         }
+        func checkPlacementButton() throws {
+            let id = "qishi.placement"
+            let button = try localFrame(id)
+            let fold = try localFrame("qishi.fold")
+            try require(host.bounds.contains(button) && button.maxX <= fold.minX, "层级按钮被裁切或挡住收起按钮")
+            try press(id)
+            try require(desktop.placement == .bottom, "首次点击层级按钮没有置底")
+            let bottomButton = try lookup(id)
+            try require(attribute(bottomButton, kAXValueAttribute) as? String == "置底", "层级按钮未读出置底状态")
+            try press(id)
+            try require(desktop.placement == .top, "再次点击层级按钮没有恢复置顶")
+            let topButton = try lookup(id)
+            try require(attribute(topButton, kAXValueAttribute) as? String == "置顶", "层级按钮未读出置顶状态")
+        }
+        try checkPlacementButton()
         try enter("明天 09:30 开会", in: host, submit: false)
         try shot("capture")
         try require(preferences.string(forKey: "draft.capture") == "明天 09:30 开会", "草稿没有写入独立偏好设置")
@@ -366,6 +382,7 @@ struct BoardSmoke {
         window.setContentSize(NSSize(width: 396, height: 222))
         settle(); try shot("compact")
         try require(host.bounds.size == NSSize(width:396, height:222), "紧凑模式窗口尺寸错误")
+        try checkPlacementButton()
         let row = try localFrame(titleID(meeting)), toggle = try localFrame(toggleID(meeting))
         try require(host.bounds.contains(row) && host.bounds.contains(toggle), "紧凑长标题行/操作超出窗口")
         try press(toggleID(meeting))
