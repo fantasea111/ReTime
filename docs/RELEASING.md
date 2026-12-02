@@ -1,29 +1,44 @@
 # 发布 ReTime
 
-`pack/Info.plist` 是版本号和构建号的来源。ReTime 1.2.3 对应构建号 6、标签 `v1.2.3` 和应用包 `ReTime.app`。为让旧版就地升级，应用继续使用 `com.qishi.desktopreminders` 以及原来的本地数据目录。
+ReTime 1.3.0 是 Windows 和 macOS 共用的预览版，Git 标签是 `v1.3.0`。发布前核对 `pack/Info.plist` 的版本和构建号，以及 `windows/ReTime.csproj` 的 `Version` 和 `FileVersion`。本版 macOS 构建号为 7，Windows 文件版本为 1.3.0.7。
 
-## 生成并验证预览包
+## 发布附件
 
-在 macOS 上，从已安装 Apple 命令行开发工具的干净仓库副本运行。发布脚本构建同时支持 Apple 芯片和 Intel 的应用，检查签名、资源和最低系统版本，运行项目测试，然后生成 DMG 和 ZIP。DMG 中包含 `ReTime.app` 和指向 `/Applications` 的快捷方式，用户可以直接拖放安装。
+| 平台 | 安装包 | 对应的 SHA-256 校验文件 |
+| --- | --- | --- |
+| Windows 10 22H2 或 Windows 11，x64 | `ReTime-1.3.0-Windows-x64-Setup.exe` | `ReTime-1.3.0-Windows-x64-Setup.exe.sha256` |
+| macOS 13 及以上，Apple 芯片及 Intel | `ReTime-1.3.0-macOS-universal.dmg` | `ReTime-1.3.0-macOS-universal.dmg.sha256` |
+| macOS 备用 ZIP | `ReTime-1.3.0-macOS-universal.zip` | `SHA256SUMS.txt` |
+
+## 取得通过安装测试的 Windows EXE
+
+1. 在 GitHub Actions 中打开对应源码的 **Windows installer** 运行记录。确认构建和窗口测试，以及安装、启动、升级、卸载测试均通过。如果发布提交只改了文档，可以用 `git diff <已测试提交> <发布提交> -- windows .github/workflows/windows.yml LICENSE` 核对两个提交的 Windows 输入是否一致。
+2. 从该次运行的 **Artifacts** 下载 `ReTime-Windows-x64`。将归档的 SHA-256 与 GitHub 在该附件旁显示的摘要比对，然后解压，取出表中的 EXE 和同名校验文件。
+3. 运行下列 PowerShell 命令核对 EXE，并将结果与运行摘要中的安装包哈希比对。上传到 Release 的就是这一份通过安装测试的 EXE。
+
+```powershell
+$exe = 'ReTime-1.3.0-Windows-x64-Setup.exe'
+$expected = ((Get-Content -Raw "$exe.sha256").Trim() -split '\s+')[0]
+$actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash
+if ($actual -ne $expected) { throw 'EXE 校验失败' }
+$actual
+```
+
+1.3.0 采用提交 `95825a5` 的已测试安装包，SHA-256 为 `7685427672cb1d83caf1b38ad7477747f27b1de28e17931c51e789c4e1f73f3b`。该 EXE 使用当前用户账户安装，未进行 Authenticode 签名。[Windows 验证记录](https://github.com/fantasea111/ReTime/actions/runs/46846527195)
+
+在 Windows 本机复验时，安装 .NET SDK、.NET Framework 4.8 参考程序集和 NSIS 3，运行 `./windows/build.ps1 -Test`。在干净的测试账户中，可继续运行 `windows/installer/test-install.ps1`，将安装程序和构建出的应用路径分别传给 `-Setup` 与 `-App`。
+
+## 生成 macOS 安装包
+
+在装有 Xcode 或命令行开发工具的 Mac 上运行以下命令。脚本构建 Apple 芯片和 Intel 双架构应用，运行测试，验证签名和图标，挂载 DMG 检查拖放安装入口，并生成备用 ZIP。
 
 ```sh
 ./scripts/release.sh
-(cd dist && shasum -a 256 -c ReTime-1.2.3-macOS-universal.dmg.sha256)
+(cd dist && shasum -a 256 -c ReTime-1.3.0-macOS-universal.dmg.sha256)
 (cd dist && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-1.2.3 对应以下四个附件，校验文件与它所校验的安装包应成对发布。发布其他版本时，将文件名中的版本号改为对应版本。
-
-| 用途 | 安装包 | SHA-256 校验文件 |
-| --- | --- | --- |
-| 默认下载，拖放安装 | `ReTime-1.2.3-macOS-universal.dmg` | `ReTime-1.2.3-macOS-universal.dmg.sha256` |
-| 备用下载，解压安装 | `ReTime-1.2.3-macOS-universal.zip` | `SHA256SUMS.txt` |
-
-若要为同一个版本另制公证包，请使用新的输出目录，例如 `./scripts/release.sh dist/1.2.3-notarized`。默认发行包采用 ad hoc 临时签名，发布说明须写明实际签名与公证状态。
-
-**给已发布的 ZIP 补充 DMG**。先下载该版本公开的 ZIP 和 `SHA256SUMS.txt`，校验成功后用 `ditto -x -k` 解压。使用当前仓库的 `./scripts/make-dmg.sh <ReTime.app 路径> <输出.dmg 路径>` 将这份应用封装为镜像。进入镜像所在目录，运行 `shasum -a 256 ReTime-1.2.3-macOS-universal.dmg > ReTime-1.2.3-macOS-universal.dmg.sha256`。将 DMG 和这份校验文件追加到原发布页，这样已有 ZIP 下载和校验链接会继续可用。
-
-单独运行测试可用 `./scripts/test.sh`。如需在已登录图形桌面的 Mac 上复验悬浮窗，可使用独立示例清单运行窗口测试并生成截图。
+如需单独验证应用，可运行 `./scripts/test.sh`。已登录图形桌面时，还可以编译窗口测试，在独立示例清单里复验置顶、置底和侧签操作。
 
 ```sh
 mkdir -p build/ui-check
@@ -31,29 +46,26 @@ xcrun swiftc -swift-version 5 -D DESKTOP_CHECKS src/*.swift tests/BoardSmoke.swi
 build/ui-check/board build/ui-check/screenshots
 ```
 
-## 用 Developer ID 签名和公证
-
-在钥匙串中准备有效的 **Developer ID Application** 签名身份，再用 Apple 的 `notarytool store-credentials` 交互式保存公证凭据。使用以下两个变量指定签名身份和已保存的钥匙串配置。
+1.3.0 的 macOS 预览包使用 ad hoc 签名，尚未经过 Apple 公证。制作 Developer ID 公证包时，在钥匙串中准备 **Developer ID Application** 证书，并通过 `notarytool store-credentials` 保存公证凭据，再选择新的输出目录运行发布脚本。
 
 ```sh
 RETIME_SIGN_IDENTITY='Developer ID Application: 你的签名身份 (TEAMID)' \
 RETIME_NOTARY_PROFILE='你的钥匙串配置名称' \
-./scripts/release.sh dist/1.2.3-notarized
+./scripts/release.sh dist/1.3.0-notarized
 ```
 
-签名构建使用 Hardened Runtime。启用公证时，脚本等待 Apple 返回结果，将公证票据装订到应用，再打包校验。仅配置签名身份时，应在说明中注明「已使用 Developer ID 签名，尚未公证」。开发者证书及其私钥保存在钥匙串中。脚本也兼容 1.2.2 的 `SHISU_*` 环境变量，新配置可使用相应的 `RETIME_*` 名称。[Apple 签名与公证说明](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+脚本会等待 Apple 返回公证结果，并验证装订后的应用与磁盘镜像。发布说明中的签名状态应对应实际上传的文件。[Apple 公证说明](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
 
-## 上传到 GitHub
+## 发布到 GitHub
 
-1. **确认远端。** 在本地运行 `git remote -v`，目标应为 `fantasea111/ReTime`。使用对仓库有写入权限的 Git 登录。若选用临时 SSH 部署密钥，仅将公钥登记到这个仓库并允许写入；私钥留在本机，用于向 GitHub 证明持有该密钥。[GitHub 部署密钥文档](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys)
-2. **固定源码版本。** 把测试通过的代码提交到 `main`。发布新版本前，在对应提交上创建和版本号一致的标签。下例假定当前提交就是要发布的 1.2.3，而且该标签尚未建立。
+1. 将通过测试的源码和 README 下载入口合入 `main`，确认 `git remote -v` 指向 `fantasea111/ReTime`。对准备发布的提交核对版本并推送新标签。例如首次创建 1.3.0 标签时可以执行以下命令。
 
    ```sh
-   git tag v1.2.3
-   ./scripts/check-release-tag.sh v1.2.3
-   git push --atomic origin main refs/tags/v1.2.3
+   ./scripts/check-release-tag.sh v1.3.0
+   git tag v1.3.0
+   git push --atomic origin main refs/tags/v1.3.0
    ```
 
-3. **核对草稿。** 推送新标签会触发发布工作流。打开仓库的 **Releases**，核对预发布草稿中的标签、四个附件和签名状态。通过网页手工发布时，选择对应标签，上传上表的两个安装包和各自的校验文件，并勾选 **Pre-release**。
-4. **发布并实测下载。** 填写版本说明、最低 macOS 版本和拖放安装步骤，点击 **Publish release**。以未登录用户的身份下载公开附件，分别运行上面的两条校验命令。挂载 DMG，确认其中的应用可复制到「应用程序」，推出磁盘后再打开已复制的应用。最后核对 README 中的 DMG 和 ZIP 下载入口。[ReTime 版本页](https://github.com/fantasea111/ReTime/releases)
-5. **收回临时权限。** 若仅为本次推送生成了部署密钥，推送完成后即可在仓库 **Settings → Deploy keys** 中撤销对应公钥，并删除本机这一对临时密钥。已上传的提交、标签和下载附件会保留。下次上传使用当时获准的 Git 凭据。
+2. **Draft macOS release** 工作流会在标签触发后生成预发布草稿，附上 DMG、备用 ZIP 和两份校验文件。在同一草稿中添加已验证的 Windows EXE 和同名校验文件。核对表中的六个文件、预发布选项和标签。
+3. 在草稿说明顶部放上 Windows EXE 与 macOS DMG 的直接下载链接，注明支持的系统、安装方式及两种安装包的签名状态。保留草稿正文中的隐藏提交标记，点击 **Publish release**。
+4. 在未登录的浏览器中打开 README，分别下载 EXE、DMG、备用 ZIP 和对应的校验文件。使用上面的命令核对下载内容，并比对发布前记录的哈希。Windows 应能从 EXE 启动安装向导，macOS 应能挂载 DMG、将 ReTime 拖入「应用程序」。[GitHub 发布页](https://github.com/fantasea111/ReTime/releases)
