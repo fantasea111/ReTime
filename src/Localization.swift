@@ -49,7 +49,7 @@ enum AppLanguage: String, CaseIterable {
         "将这个例子填入输入框": "Use this example",
         "待办已清空": "All done",
         "查看已完成事项": "View completed items",
-        "未定时": "Unscheduled",
+        "未定时": "No time",
         "完成时间 ": "Completed ",
         "更多操作": "More actions",
         "已到点": "Due now",
