@@ -52,7 +52,7 @@ namespace ReTime
         {
             Caption("事项名称",14);
             name=Place(new TextBox { Name="reminderTitle", AccessibleName="事项名称", Text=title ?? "", MaxLength=32767 },18,42,294,27);
-            scheduled=Place(new CheckBox { Name="scheduled", Text="设置事项时间", Checked=due.HasValue || isNew },18,82,280,25);
+            scheduled=Place(new CheckBox { Name="scheduled", Text="设置时间", Checked=due.HasValue || isNew },18,82,280,25);
             selectedInstant=due;
             var initial=due ?? DateTime.Now.Date.AddMinutes(Math.Ceiling((DateTime.Now.TimeOfDay.TotalMinutes+1)/30)*30);
             day=Place(new DateTimePicker { Name="reminderDate", AccessibleName="事项日期", Format=DateTimePickerFormat.Custom, CustomFormat="yyyy-MM-dd" },18,118,169,28);
