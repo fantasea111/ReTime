@@ -17,7 +17,9 @@ namespace ReTime
         private readonly PictureBox brandIcon = new PictureBox();
         private readonly CaptureBox entry = new CaptureBox();
         private readonly ReminderList list = new ReminderList();
-        private readonly Button rail, pending, completed, later, dismiss, undo, captureMode;
+        private readonly Button rail, pending, completed, later, dismiss, undo;
+        private readonly ModeButton captureMode = new ModeButton();
+        private const int BoardWidth = 468, FullHeight = 408, CompactHeight = 268;
         private readonly MarkButton foldButton, layerButton, settingsButton, compactButton, calendarButton, enterButton;
         private readonly ToolTip tips = new ToolTip { ShowAlways = true };
         private readonly NotifyIcon tray = new NotifyIcon();
@@ -40,7 +42,7 @@ namespace ReTime
             UiLanguage.Use(prefs.Language);
             Name = "mainBoard";
             AutoScaleMode = AutoScaleMode.None; Font = Paper.Body; ForeColor = Paper.Ink;
-            BackColor = Paper.Surface; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
+            BackColor = Paper.Line; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = true; KeyPreview = true; DoubleBuffered = true;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
             MaximumSize = Size.Empty;
@@ -63,21 +65,21 @@ namespace ReTime
             alertTitle.Click+=(s,e)=> { if(alert!=null) EditItem(alert); };
             later=Paper.TextButton("alertSnooze",T("稍后 10 分钟", "Snooze 10m"),(s,e)=>{ if(alert!=null) Alter(()=>store.Snooze(alert.Id,10),T("已延后 10 分钟", "Snoozed for 10 minutes")); });
             dismiss=Paper.TextButton("alertDismiss",T("知道了", "Dismiss"),(s,e)=>{ if(alert!=null) Alter(()=>store.Acknowledge(alert.Id),T("已收起提醒", "Reminder dismissed")); });
-            later.BackColor=dismiss.BackColor=Paper.Hover;
+            later.BackColor=dismiss.BackColor=Paper.Hover; later.Font=dismiss.Font=Paper.Small;
             alertBar.Controls.AddRange(new Control[]{alertTitle,later,dismiss});
             list.OnEdit+=EditItem;
             list.OnMore+=ShowItemMenu;
             list.OnToggle+=item=>Alter(()=>store.Toggle(item.Id),item.CompletedAt.HasValue ? T("已恢复到待办", "Moved back to To do") : T("已完成", "Done"));
-            empty.Name="emptyMessage"; empty.ForeColor=Paper.Muted; empty.TextAlign=ContentAlignment.MiddleCenter;
+            empty.Name="emptyMessage"; empty.Font=Paper.Row; empty.ForeColor=Paper.Muted; empty.TextAlign=ContentAlignment.MiddleCenter;
             hint.Name="capturePreview"; hint.Font=Paper.Small; hint.ForeColor=Paper.Muted; hint.AutoEllipsis=true;
             hint.TextAlign=ContentAlignment.MiddleLeft;
             undo=Paper.TextButton("undoButton",T("撤销", "Undo"),(s,e)=>Undo());
-            captureMode=Paper.TextButton("captureMode",T("提醒模式", "Remind"),(s,e)=>
+            captureMode.Click+=(s,e)=>
             {
                 SetCaptureMode(!prefs.QuietByDefault);
                 entry.Focus();
-            });
-            captureMode.Font=Paper.Small;
+            };
+            undo.Font=Paper.Small;
             calendarButton=new MarkButton("scheduleButton",T("选择事项日期与时间", "Choose task date and time"),Mark.Calendar,(s,e)=>EditItem(null));
             enterButton=new MarkButton("addButton",T("添加事项", "Add task"),Mark.Enter,(s,e)=>Submit());
             entry.Name="captureInput";
@@ -87,7 +89,14 @@ namespace ReTime
             entry.KeyDown+=(s,e)=>{ if(e.KeyCode==Keys.Enter && !entry.IsComposing && !e.Control && !e.Alt)
                 { e.SuppressKeyPress=true; Submit(); } };
             entry.HandleCreated+=(s,e)=>RefreshCue();
-            board.Paint+=(s,e)=>{ using(var pen=new Pen(Paper.Line)) e.Graphics.DrawLine(pen,P(12),hint.Top-P(3),board.Width-P(12),hint.Top-P(3)); };
+            entry.GotFocus+=(s,e)=>board.Invalidate();
+            entry.LostFocus+=(s,e)=>board.Invalidate();
+            board.Paint+=(s,e)=>
+            {
+                int bottom = enterButton.Bottom + P(1);
+                using (var pen = new Pen(entry.Focused ? Paper.Ink : Paper.Line, entry.Focused ? P(2) : 1))
+                    e.Graphics.DrawLine(pen, P(18), bottom, board.Width - P(18), bottom);
+            };
             board.Controls.AddRange(new Control[]{header,alertBar,list,empty,captureMode,hint,undo,calendarButton,entry,enterButton});
             rail=Paper.TextButton("edgeRail","ReTime",(s,e)=>RevealBoard()); rail.Font=Paper.Small;
             rail.Paint+=DrawRail;
@@ -97,6 +106,7 @@ namespace ReTime
             dueWindow.Snooze+=id=>Alter(()=>store.Snooze(id,10),T("已延后 10 分钟", "Snoozed for 10 minutes"));
             dueWindow.Dismiss+=id=>Alter(()=>store.Acknowledge(id),T("已收起提醒", "Reminder dismissed"));
             dueWindow.Open+=id=> { var item=store.Pending.FirstOrDefault(x=>x.Id==id); if(item!=null) { RevealBoard(); EditItem(item); } };
+            trayMenu.Font=Paper.Body; trayMenu.ShowImageMargin=false;
             trayMenu.Items.Add("",null,(s,e)=>RevealBoard());
             trayMenu.Items.Add("",null,(s,e)=>{ RevealBoard(); entry.Focus(); });
             trayMenu.Items.Add("",null,(s,e)=>{ ChangePlacement("top"); RevealBoard(); });
@@ -121,7 +131,7 @@ namespace ReTime
 
         private void RefreshCue()
         {
-            if(entry.IsHandleCreated) SetCue(entry.Handle,0x1501,new IntPtr(1),T("记一件事，例如：明天下午三点开会", "Try: Meeting tomorrow at 3 pm"));
+            if(entry.IsHandleCreated) SetCue(entry.Handle,0x1501,new IntPtr(1),T("记一件事，可带时间", "Add an item or a time"));
         }
 
         private void ToolLabel(Control control,string label)
@@ -171,35 +181,57 @@ namespace ReTime
             board.SetBounds(1,1,Math.Max(1,ClientSize.Width-2),Math.Max(1,ClientSize.Height-2));
             rail.Bounds=ClientRectangle;
             if(prefs.Folded) return;
-            int inner=w-2;
-            BoundsOf(header,0,0,inner,48);
-            BoundsOf(brandIcon,12,14,20,20);
-            brand.Location = new Point(P(35), (header.Height - brand.Height) / 2);
-            int firstTab = (int)Math.Ceiling(brand.Right * 96.0 / DeviceDpi) + 7;
-            int tabWidth=Math.Min(76,Math.Max(48,(inner-132-firstTab-4)/2));
-            BoundsOf(pending,firstTab,6,tabWidth,36); BoundsOf(completed,firstTab+tabWidth+2,6,tabWidth,36);
-            BoundsOf(compactButton,inner-132,8,29,32); BoundsOf(settingsButton,inner-101,8,29,32);
-            BoundsOf(layerButton,inner-70,8,29,32); BoundsOf(foldButton,inner-39,8,29,32);
-            bool alertVisible=alert!=null;
-            int alertHeight=alertVisible ? 41 : 0;
-            alertBar.Visible=alertVisible;
-            BoundsOf(alertBar,10,48,inner-20,alertHeight);
-            BoundsOf(alertTitle,7,1,inner-184,39); BoundsOf(later,inner-178,3,89,34); BoundsOf(dismiss,inner-86,3,62,34);
-            int footer=h-68;
-            BoundsOf(list,12,49+alertHeight,inner-24,Math.Max(1,footer-52-alertHeight));
-            empty.Bounds=list.Bounds;
-            BoundsOf(captureMode,9,footer,71,23);
-            BoundsOf(hint,85,footer+1,inner-151,21); BoundsOf(undo,inner-64,footer,50,23);
-            BoundsOf(calendarButton,9,footer+24,32,31); BoundsOf(entry,46,footer+29,inner-96,27);
-            BoundsOf(enterButton,inner-43,footer+24,32,31);
+            int inner = w - 2;
+            int headerHeight = prefs.Compact ? 50 : 56;
+            int sideInset = inner < 400 ? 10 : 16;
+            int toolWidth = inner < 400 ? 30 : 34;
+            int toolsStart = inner - sideInset - 4 * toolWidth;
+            BoundsOf(header, 0, 0, inner, headerHeight);
+            BoundsOf(brandIcon, sideInset - 4, (headerHeight - 34) / 2, 34, 34);
+            brand.Visible = inner >= 400;
+            brand.Location = new Point(brandIcon.Right, (header.Height - brand.Height) / 2);
+            int brandEnd = brand.Visible ? brand.Right : brandIcon.Right;
+            int firstTab = (int)Math.Ceiling(brandEnd * 96.0 / DeviceDpi) + 8;
+            int tabWidth = Math.Min(87, (toolsStart - firstTab - 6) / 2);
+            BoundsOf(pending, firstTab, 5, tabWidth, headerHeight - 15);
+            BoundsOf(completed, firstTab + tabWidth + 2, 5, tabWidth, headerHeight - 15);
+            BoundsOf(compactButton, toolsStart, (headerHeight - 34) / 2, toolWidth, 34);
+            BoundsOf(settingsButton, toolsStart + toolWidth, (headerHeight - 34) / 2, toolWidth, 34);
+            BoundsOf(layerButton, toolsStart + 2 * toolWidth, (headerHeight - 34) / 2, toolWidth, 34);
+            BoundsOf(foldButton, toolsStart + 3 * toolWidth, (headerHeight - 34) / 2, toolWidth, 34);
+
+            bool alertVisible = alert != null;
+            int alertHeight = alertVisible ? 48 : 0;
+            alertBar.Visible = alertVisible;
+            int alertWidth = inner - 2 * sideInset;
+            BoundsOf(alertBar, sideInset, headerHeight + 2, alertWidth, alertHeight);
+            BoundsOf(alertTitle, 8, 2, alertWidth - 190, 44);
+            BoundsOf(later, alertWidth - 180, 3, 100, 42);
+            BoundsOf(dismiss, alertWidth - 78, 3, 74, 42);
+
+            int footer = h - 88;
+            int listTop = headerHeight + alertHeight + 2;
+            BoundsOf(list, sideInset, listTop, inner - 2 * sideInset, Math.Max(1, footer - listTop));
+            empty.Bounds = list.Bounds;
+            BoundsOf(hint, sideInset + 3, footer + 3, inner - 2 * sideInset - 66, 24);
+            BoundsOf(undo, inner - sideInset - 58, footer + 2, 58, 27);
+            int inputY = h - 57;
+            int modeWidth = IsEnglish ? 86 : 68;
+            int enterLeft = inner - sideInset - 36;
+            int modeLeft = enterLeft - modeWidth - 2;
+            BoundsOf(calendarButton, sideInset - 2, inputY, 34, 39);
+            BoundsOf(entry, sideInset + 38, inputY, modeLeft - sideInset - 43, 36);
+            entry.Top = calendarButton.Top + (calendarButton.Height - entry.Height) / 2;
+            BoundsOf(captureMode, modeLeft, inputY, modeWidth, 39);
+            BoundsOf(enterButton, enterLeft, inputY, 36, 39);
             header.Invalidate(); board.Invalidate(); list.ApplyDpi();
         }
 
         private void PaintHeader(Graphics g)
         {
-            using(var rule=new Pen(Paper.Line)) g.DrawLine(rule,P(12),header.Height-1,header.Width-P(12),header.Height-1);
+            using(var rule=new Pen(Paper.Line)) g.DrawLine(rule,P(16),header.Height-1,header.Width-P(16),header.Height-1);
             var active=showDone ? completed : pending;
-            using(var rule=new Pen(Paper.Ink,Math.Max(2,P(2)))) g.DrawLine(rule,active.Left+P(4),header.Height-P(3),active.Right-P(4),header.Height-P(3));
+            using(var rule=new Pen(Paper.Ink,Math.Max(2,P(2)))) g.DrawLine(rule,active.Left+P(6),header.Height-P(5),active.Right-P(6),header.Height-P(5));
         }
 
         private void DrawRail(object sender,PaintEventArgs e)
@@ -232,12 +264,17 @@ namespace ReTime
             var screen=dragOrigin.HasValue ? Screen.FromPoint(Cursor.Position) : prefs.X.HasValue && prefs.Y.HasValue
                 ? Screen.FromPoint(new Point(prefs.X.Value+P(45),prefs.Y.Value+P(25))) : Screen.PrimaryScreen;
             var a=screen.WorkingArea;
-            var size=new Size(Math.Min(a.Width,P(prefs.Folded ? 31 : 428)),Math.Min(a.Height,P(prefs.Folded ? 101 : prefs.Compact ? 251 : 376)));
-            int x=dragOrigin.HasValue ? Left : prefs.X ?? a.Right-P(452);
+            var size=new Size(Math.Min(a.Width,P(prefs.Folded ? 34 : BoardWidth)),Math.Min(a.Height,P(prefs.Folded ? 108 : prefs.Compact ? CompactHeight : FullHeight)));
+            int x=dragOrigin.HasValue ? Left : prefs.X ?? a.Right-P(BoardWidth + 24);
             int y=dragOrigin.HasValue ? Top : prefs.Y ?? a.Top+P(28);
-            if(prefs.Folded) { x=prefs.Side=="left" ? a.Left : a.Right-size.Width; y+=(P(prefs.Compact ? 251 : 376)-size.Height)/2; }
+            if(prefs.Folded) { x=prefs.Side=="left" ? a.Left : a.Right-size.Width; y+=(P(prefs.Compact ? CompactHeight : FullHeight)-size.Height)/2; }
             x=Math.Max(a.Left,Math.Min(x,a.Right-size.Width)); y=Math.Max(a.Top,Math.Min(y,a.Bottom-size.Height));
             SetBounds(x,y,size.Width,size.Height);
+            float radius = P(prefs.Folded ? 10 : 16);
+            using (var outline = Paper.Rounded(ClientRectangle, radius))
+                Region = new Region(outline);
+            using (var inside = Paper.Rounded(new RectangleF(0, 0, Width - 2, Height - 2), radius - 1))
+                board.Region = new Region(inside);
             rail.Visible=prefs.Folded; board.Visible=!prefs.Folded;
             if(prefs.Folded) rail.BringToFront();
             Opacity=Math.Max(50,Math.Min(100,prefs.Opacity))/100.0;
@@ -342,6 +379,10 @@ namespace ReTime
             var p=store.Pending; var c=store.Completed;
             pending.Text=T("待办", "To do")+" "+CountText(p.Count); completed.Text=T("已完成", "Done")+" "+CountText(c.Count);
             pending.AccessibleName=pending.Text; completed.AccessibleName=completed.Text;
+            pending.Font=showDone ? Paper.Body : Paper.Emphasis;
+            completed.Font=showDone ? Paper.Emphasis : Paper.Body;
+            pending.ForeColor=showDone ? Paper.Muted : Paper.Ink;
+            completed.ForeColor=showDone ? Paper.Ink : Paper.Muted;
             list.Done=showDone;
             var current=list.SelectedItem as ReminderItem;
             int top=list.Items.Count>0 ? list.TopIndex : 0;
@@ -357,7 +398,7 @@ namespace ReTime
             empty.Text=showDone ? T("完成的事项会出现在这里", "Completed tasks appear here") : T("清单已清空", "No tasks to do");
             empty.Visible=list.Items.Count==0; list.Visible=list.Items.Count!=0;
             undo.Visible=store.CanUndo;
-            header.Invalidate(); UpdateAlerts(); UpdateHint();
+            Arrange(); UpdateAlerts(); UpdateHint();
         }
         private static string CountText(int n) { return n>99 ? "99+" : n.ToString(); }
         private void SetCaptureMode(bool quiet)
@@ -373,6 +414,7 @@ namespace ReTime
             var result=Agenda.Parse(entry.Text,DateTime.Now);
             bool hasText=!string.IsNullOrWhiteSpace(entry.Text);
             captureMode.Text=prefs.QuietByDefault ? T("安静模式", "Quiet") : T("提醒模式", "Remind");
+            captureMode.Quiet=prefs.QuietByDefault; captureMode.Invalidate();
             captureMode.AccessibleName=captureMode.Text;
             string modeHelp=prefs.QuietByDefault ? T("保留事项时间，到点不提醒。点击切换为提醒模式。", "Keep the time without an alert. Click to switch to Remind.") : T("识别事项时间，到点提醒。点击切换为安静模式。", "Alert me when due. Click to switch to Quiet.");
             captureMode.AccessibleDescription=modeHelp; tips.SetToolTip(captureMode,modeHelp);
@@ -422,7 +464,7 @@ namespace ReTime
         }
         private void ShowItemMenu(ReminderItem item,Point at)
         {
-            var menu=new ContextMenuStrip();
+            var menu=new ContextMenuStrip { Font=Paper.Body, ShowImageMargin=false };
             menu.Items.Add(T("编辑事项", "Edit task"),null,(s,e)=>EditItem(item));
             menu.Items.Add(item.CompletedAt.HasValue ? T("恢复到待办", "Move back to To do") : T("标为完成", "Mark done"),null,(s,e)=>Alter(()=>store.Toggle(item.Id),T("已更新", "Updated")));
             if(!item.CompletedAt.HasValue && !item.IsQuiet) menu.Items.Add(T("稍后 10 分钟", "Snooze 10m"),null,(s,e)=>Alter(()=>store.Snooze(item.Id,10),T("已延后 10 分钟", "Snoozed for 10 minutes")));

@@ -62,6 +62,30 @@ enum Agenda {
     #"\#(number)\s*[-–—~～至到]\s*(?:凌晨|早上|上午|中午|下午|傍晚|晚上)?\#(number)\s*(?:[:：点點时時]|分钟|小时)"#)
   private static let edge = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "，,。；;"))
   private static let ambiguous = "有多个可能的时间，请保留一个，或点日历选择"
+  private static let skippedTime = "当地在夏令时切换时没有这个时刻，请另选时间"
+
+  // Try the morning and evening readings in local calendar order, including a repeated DST hour.
+  private static func nextSpokenClock(hour: Int, minute: Int, now: Date, calendar: Calendar) -> Date? {
+    let current = calendar.dateInterval(of: .minute, for: now)?.start ?? now
+    let currentMinute = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+    let today = calendar.startOfDay(for: now)
+    for offset in 0...1 {
+      guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { return nil }
+      for h in [hour % 12, hour % 12 + 12] {
+        var exists = false
+        for occurrence in [Calendar.RepeatedTimePolicy.first, .last] {
+          if let date = calendar.date(bySettingHour: h, minute: minute, second: 0, of: day,
+                                      matchingPolicy: .strict, repeatedTimePolicy: occurrence),
+             calendar.isDate(date, inSameDayAs: day) {
+            exists = true
+            if date >= current { return date }
+          }
+        }
+        if !exists && (offset > 0 || h * 60 + minute >= currentMinute) { return nil }
+      }
+    }
+    return nil
+  }
 
   private static func integer(_ text: String) -> Int? {
     if let n = Int(text.folding(options: .widthInsensitive, locale: locale)) { return n }
@@ -207,7 +231,18 @@ enum Agenda {
     let period = periodText.isEmpty ? implied : periodText
     let invalidTime = "请检查时间，可写成 14:30 开会"
     guard hour <= 23, minute < 60, period.isEmpty || hour <= 12 else { return error(invalidTime) }
-    if !part(clock, "atHour").isEmpty && !time.contains(":") && period.isEmpty && (1...12).contains(hour) {
+    let bareAt = !part(clock, "atHour").isEmpty && !time.contains(":")
+    let spokenAt = bareAt && text.substring(from: NSMaxRange(clock.range))
+      .range(of: EnglishTime.endOfClockClause, options: .regularExpression) != nil
+    let paddedHour = rawHour.count > 1 && rawHour.first.map { "0０零〇".contains($0) } == true
+    if day == nil && period.isEmpty && (1...12).contains(hour) && !paddedHour
+      && (time.contains("点") || time.contains("點") || spokenAt) {
+      guard let date = nextSpokenClock(hour: hour, minute: minute, now: now, calendar: calendar) else {
+        return error(skippedTime)
+      }
+      return result(date)
+    }
+    if bareAt && period.isEmpty && (1...12).contains(hour) {
       return error("请补全时间，例如 09:30 开会")
     }
     if let meridiem {
@@ -270,7 +305,7 @@ enum Agenda {
     guard let due = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: base),
       calendar.isDate(due, inSameDayAs: base), calendar.component(.hour, from: due) == hour,
       calendar.component(.minute, from: due) == minute else {
-      return error("当地在夏令时切换时没有这个时刻，请另选时间")
+      return error(skippedTime)
     }
     return result(due)
   }

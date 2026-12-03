@@ -26,6 +26,27 @@ namespace ReTime
         private static void Parser()
         {
             var now = At(2026,12,31,14,10,25);
+
+            var afternoon = At(2026, 12, 3, 16, 41);
+            Expect("5点开会", "开会", At(2026, 12, 3, 17, 0), afternoon);
+            Expect("五点半开会", "开会", At(2026, 12, 3, 17, 30), afternoon);
+            Expect("５點一刻开会", "开会", At(2026, 12, 3, 17, 15), afternoon);
+            Expect("4点开会", "开会", At(2026, 12, 4, 4, 0), afternoon);
+            Expect("十二点开会", "开会", At(2026, 12, 4, 0, 0), afternoon);
+            Expect("十二点半午餐", "午餐", At(2026, 12, 3, 12, 30), At(2026, 12, 3, 11, 35));
+            Expect("5点开会", "开会", At(2026, 12, 3, 5, 0), At(2026, 12, 3, 4, 41));
+            Expect("十一点开会", "开会", At(2027, 1, 1, 11, 0), At(2026, 12, 31, 23, 10));
+            Expect("四点四十一分开会", "开会", At(2026, 12, 3, 16, 41), At(2026, 12, 3, 16, 41, 50));
+            Expect("早上5点开会", "开会", At(2026, 12, 4, 5, 0), afternoon);
+            Expect("明天5点开会", "开会", At(2026, 12, 4, 5, 0), afternoon);
+            Expect("今天5点开会", "开会", At(2026, 12, 3, 5, 0), afternoon);
+            Expect("05:00 开会", "开会", At(2026, 12, 4, 5, 0), afternoon);
+            Expect("０５点开会", "开会", At(2026, 12, 4, 5, 0), afternoon);
+            Expect("17:00 开会", "开会", At(2026, 12, 3, 17, 0), afternoon);
+            Expect("Meet at 5", "Meet", At(2026, 12, 3, 17, 0), afternoon);
+            Expect("At 5, meet Sam", "meet Sam", At(2026, 12, 3, 17, 0), afternoon);
+            Expect("Meet at 5 AM", "Meet", At(2026, 12, 4, 5, 0), afternoon);
+            Expect("Meet at 5 PM", "Meet", At(2026, 12, 3, 17, 0), afternoon);
             Expect("Stretch 30 minutes from now", "Stretch", At(2026, 12, 31, 14, 40, 25), now);
             Expect("Meet in two days at 3 PM", "Meet", At(2027, 1, 2, 15, 0), now);
             Expect("Plan two days from now at noon", "Plan", At(2027, 1, 2, 12, 0), now);
@@ -69,7 +90,10 @@ namespace ReTime
                 "Review at 13 pm",
                 "Review tomorrow at 3:75 PM",
                 "Review tomorrow at 25:00",
-                "Review at 3",
+                "Review tomorrow at 3",
+                "Look at 5 sketches",
+                "Bid at 5.5",
+                "Meet at 5 or 6",
                 "Call on Feb 30 at noon",
                 "Call next week at 2pm",
                 "Test in 0 minutes",

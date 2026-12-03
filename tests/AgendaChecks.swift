@@ -20,11 +20,32 @@ struct AgendaChecks {
         func parse(_ text: String) -> Capture {
             Agenda.parse(text, now: now, calendar: calendar)
         }
-        func expect(_ text: String, _ title: String, _ due: Date?) {
-            let capture = parse(text)
+        func expect(_ text: String, _ title: String, _ due: Date?, from reference: Date? = nil) {
+            let capture = Agenda.parse(text, now: reference ?? now, calendar: calendar)
             check(capture.title == title && capture.due == due && capture.issue == nil,
                   "输入「\(text)」的预期标题或时间有差异（实际标题「\(capture.title)」）")
         }
+
+        let afternoon = date(2026, 12, 3, 16, 41)
+        expect("5点开会", "开会", date(2026, 12, 3, 17, 0), from: afternoon)
+        expect("五点半开会", "开会", date(2026, 12, 3, 17, 30), from: afternoon)
+        expect("５點一刻开会", "开会", date(2026, 12, 3, 17, 15), from: afternoon)
+        expect("4点开会", "开会", date(2026, 12, 4, 4, 0), from: afternoon)
+        expect("十二点开会", "开会", date(2026, 12, 4, 0, 0), from: afternoon)
+        expect("十二点半午餐", "午餐", date(2026, 12, 3, 12, 30), from: date(2026, 12, 3, 11, 35))
+        expect("5点开会", "开会", date(2026, 12, 3, 5, 0), from: date(2026, 12, 3, 4, 41))
+        expect("十一点开会", "开会", date(2027, 1, 1, 11, 0), from: date(2026, 12, 31, 23, 10))
+        expect("四点四十一分开会", "开会", date(2026, 12, 3, 16, 41), from: date(2026, 12, 3, 16, 41, second: 50))
+        expect("早上5点开会", "开会", date(2026, 12, 4, 5, 0), from: afternoon)
+        expect("明天5点开会", "开会", date(2026, 12, 4, 5, 0), from: afternoon)
+        expect("今天5点开会", "开会", date(2026, 12, 3, 5, 0), from: afternoon)
+        expect("05:00 开会", "开会", date(2026, 12, 4, 5, 0), from: afternoon)
+        expect("０５点开会", "开会", date(2026, 12, 4, 5, 0), from: afternoon)
+        expect("17:00 开会", "开会", date(2026, 12, 3, 17, 0), from: afternoon)
+        expect("Meet at 5", "Meet", date(2026, 12, 3, 17, 0), from: afternoon)
+        expect("At 5, meet Sam", "meet Sam", date(2026, 12, 3, 17, 0), from: afternoon)
+        expect("Meet at 5 AM", "Meet", date(2026, 12, 4, 5, 0), from: afternoon)
+        expect("Meet at 5 PM", "Meet", date(2026, 12, 3, 17, 0), from: afternoon)
         expect("Stretch 30 minutes from now", "Stretch", date(2026, 12, 31, 14, 40, second: 25))
         expect("Meet in two days at 3 PM", "Meet", date(2027, 1, 2, 15, 0))
         expect("Plan two days from now at noon", "Plan", date(2027, 1, 2, 12, 0))
@@ -68,7 +89,10 @@ struct AgendaChecks {
             "Review at 13 pm",
             "Review tomorrow at 3:75 PM",
             "Review tomorrow at 25:00",
-            "Review at 3",
+            "Review tomorrow at 3",
+            "Look at 5 sketches",
+            "Bid at 5.5",
+            "Meet at 5 or 6",
             "Call on Feb 30 at noon",
             "Call next week at 2pm",
             "Test in 0 minutes",
@@ -137,6 +161,14 @@ struct AgendaChecks {
         for text in ["24:00 开会", "16:60 工作", "15点80分 开会", "14:300 开会", "9: 开会"] {
             check(parse(text).issue != nil && parse(text).due == nil, "无效时刻「\(text)」需要反馈")
         }
+
+        var pacific = Calendar(identifier: .gregorian)
+        pacific.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let iso = ISO8601DateFormatter()
+        let spring = Agenda.parse("两点半开会", now: iso.date(from: "2026-03-08T09:41:00Z")!, calendar: pacific)
+        check(spring.due == nil && spring.issue != nil, "The upcoming 02:30 is skipped by the spring clock change")
+        let fall = Agenda.parse("一点半开会", now: iso.date(from: "2026-11-01T08:45:00Z")!, calendar: pacific)
+        check(fall.due == iso.date(from: "2026-11-01T09:30:00Z"), "The second 01:30 is still ahead during the fall clock change")
         func reminder(_ title: String, _ due: Date?, created: Int = 0, done: Bool = false) -> Reminder {
             Reminder(id: UUID(), title: title, due: due, completedAt: done ? now : nil,
                      createdAt: now.addingTimeInterval(Double(created)))

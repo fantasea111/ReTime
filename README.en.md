@@ -12,6 +12,8 @@ The **1.5.0 preview** supports English and Simplified Chinese. Open **Desktop Se
 
 Both input languages work with either interface. Check the preview before pressing Enter, or use the calendar button to set the time yourself.
 
+In the 1.5.1 test build, a spoken hour without a date or AM/PM uses its next occurrence. At 4:41 PM, `Meeting at 5` or `5点开会` picks 5:00 PM today. Entering `Meeting at 5 am` picks 5:00 AM tomorrow. The Windows list and settings also use larger type.
+
 | Try typing | What gets scheduled |
 | --- | --- |
 | `Meeting tomorrow at 3 pm` | Meeting, tomorrow at 3:00 PM |

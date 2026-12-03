@@ -36,6 +36,37 @@ namespace ReTime
             Number + @"\s*(?:[:：点點时時]|分钟|小时)", RegexOptions.CultureInvariant);
         private static readonly string[] CountedWords = { "点", "建议", "要求", "意见", "原因", "问题", "注意事项", "总结", "说明", "想法", "心得", "体会", "东西", "钱", "代码" };
         private const string Ambiguous = "有多个可能的时间，请保留一个，或点日历选择";
+        private const string SkippedTime = "当地在夏令时切换时没有这个时刻，请另选时间";
+
+        private static DateTime? NextSpokenClock(int hour, int minute, DateTime now)
+        {
+            DateTime current = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMinute));
+            for (int day = 0; day <= 1; day++)
+            {
+                foreach (int h in new[] { hour % 12, hour % 12 + 12 })
+                {
+                    DateTime candidate = now.Date.AddDays(day).AddHours(h).AddMinutes(minute);
+                    DateTime wall = DateTime.SpecifyKind(candidate, DateTimeKind.Unspecified);
+                    if (now.Kind != DateTimeKind.Utc && TimeZoneInfo.Local.IsInvalidTime(wall))
+                    {
+                        if (candidate >= current) return null;
+                        continue;
+                    }
+                    if (now.Kind != DateTimeKind.Utc && TimeZoneInfo.Local.IsAmbiguousTime(wall))
+                    {
+                        // Examine both instants, preserving the DST offset through storage.
+                        foreach (TimeSpan offset in TimeZoneInfo.Local.GetAmbiguousTimeOffsets(wall).OrderByDescending(o => o))
+                        {
+                            DateTime instant = new DateTimeOffset(wall, offset).UtcDateTime;
+                            if (instant >= current.ToUniversalTime()) return instant.ToLocalTime();
+                        }
+                        continue;
+                    }
+                    if (candidate >= current) return candidate;
+                }
+            }
+            return null;
+        }
 
         private static int Digit(char c)
         {
@@ -210,8 +241,8 @@ namespace ReTime
                     return new CaptureResult(original, error: "请补全时间，例如 09:30 开会");
                 string fixedTime = Part(clock, "fixed").ToLowerInvariant();
                 string meridiem = Part(clock, "meridiem").ToLowerInvariant();
-                int hour = fixedTime == "noon" ? 12 : fixedTime == "midnight" ? 0 :
-                    ReadNumber(Part(clock, "hour") + Part(clock, "enHour") + Part(clock, "atHour"));
+                string rawHour = Part(clock, "hour") + Part(clock, "enHour") + Part(clock, "atHour");
+                int hour = fixedTime == "noon" ? 12 : fixedTime == "midnight" ? 0 : ReadNumber(rawHour);
                 string minuteText = Part(clock, "minute") + Part(clock, "spoken") + Part(clock, "enMinute") + Part(clock, "atMinute");
                 int minute = minuteText.Length == 0 ? 0 : ReadNumber(minuteText);
                 if (clock.Groups["half"].Success) minute = 30;
@@ -221,7 +252,16 @@ namespace ReTime
                 if (period.Length == 0) period = implied;
                 if (minute < 0 || minute > 59 || hour < 0 || hour > 23 || (period.Length > 0 && hour > 12))
                     return new CaptureResult(original, error: "请检查时间，可写成 14:30 开会");
-                if (clock.Groups["atHour"].Success && !clock.Value.Contains(":") && period.Length == 0 && hour >= 1 && hour <= 12)
+                bool bareAt = clock.Groups["atHour"].Success && !clock.Value.Contains(":");
+                bool spokenAt = bareAt && EnglishTime.EndOfClockClause.IsMatch(original.Substring(clock.Index + clock.Length));
+                bool paddedHour = rawHour.Length > 1 && "0０零〇".Contains(rawHour[0]);
+                if (day == null && period.Length == 0 && hour >= 1 && hour <= 12 && !paddedHour &&
+                    (clock.Value.Contains("点") || clock.Value.Contains("點") || spokenAt))
+                {
+                    DateTime? next = NextSpokenClock(hour, minute, now);
+                    return next.HasValue ? Timed(title, next.Value) : new CaptureResult(original, error: SkippedTime);
+                }
+                if (bareAt && period.Length == 0 && hour >= 1 && hour <= 12)
                     return new CaptureResult(original, error: "请补全时间，例如 09:30 开会");
                 bool afternoon = period == "下午" || period == "晚上" || period == "傍晚";
                 if (meridiem.Length > 0)
@@ -275,7 +315,7 @@ namespace ReTime
                     date = date.AddDays(bareWeekday ? 7 : 1);
                 DateTime due = date.AddHours(hour).AddMinutes(minute);
                 if (due.Kind != DateTimeKind.Utc && TimeZoneInfo.Local.IsInvalidTime(DateTime.SpecifyKind(due, DateTimeKind.Unspecified)))
-                    return new CaptureResult(original, error: "当地在夏令时切换时没有这个时刻，请另选时间");
+                    return new CaptureResult(original, error: SkippedTime);
                 return Timed(title, due);
             }
             catch (ArgumentOutOfRangeException)

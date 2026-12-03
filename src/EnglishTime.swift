@@ -40,6 +40,8 @@ enum EnglishTime {
     #"(?i:\#(start)(?:(?:in\s+the|(?<thisPeriod>this))\s+(?<qualifiedPeriod>morning|afternoon|evening)|(?<adjacentPeriod>morning|afternoon|evening)(?=\s+(?:at\s+)?[0-9])|(?<trailingPeriod>morning|afternoon|evening))\#(end))"#
   private static let rangeJoin =
     #"\s*(?:[-–—~]|to|or)\s*"#
+  // Bare “at 5” must end a clause. “Look at 5 sketches” and “at 5 to 6” need clarification.
+  static let endOfClockClause = #"^\s*(?:$|[,，;；]|[.!?。！？]\s*$)"#
   static let shortRange =
     #"(?i:\#(start)(?:(?:between\s+[0-9]{1,2}\s+and\s+|[0-9]{1,2}\#(rangeJoin))[0-9]{1,2}(?=\s*(?:\#(amOrPm)|:[0-9]))|(?:[0-9]{1,2}(?::[0-9]{2})?\s*\#(amOrPm)|[0-9]{1,2}:[0-9]{2})\#(rangeJoin)[0-9]{1,2}(?![0-9])))"#
   static let vagueDate =

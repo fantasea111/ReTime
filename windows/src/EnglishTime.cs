@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 
 namespace ReTime
 {
@@ -43,6 +44,8 @@ namespace ReTime
             @"(?i:" + Start + @"(?:(?:in\s+the|(?<thisPeriod>this))\s+(?<qualifiedPeriod>morning|afternoon|evening)|(?<adjacentPeriod>morning|afternoon|evening)(?=\s+(?:at\s+)?[0-9])|(?<trailingPeriod>morning|afternoon|evening))" + End + @")";
         private const string RangeJoin =
             @"\s*(?:[-–—~]|to|or)\s*";
+        // Bare “at 5” must end a clause, as in “meet at 5” or “at 5, meet Sam”.
+        internal static readonly Regex EndOfClockClause = new Regex(@"^\s*(?:$|[,，;；]|[.!?。！？]\s*$)");
         internal const string ShortRange =
             @"(?i:" + Start + @"(?:(?:between\s+[0-9]{1,2}\s+and\s+|[0-9]{1,2}" + RangeJoin + @")[0-9]{1,2}(?=\s*(?:" + AmOrPm + @"|:[0-9]))|(?:[0-9]{1,2}(?::[0-9]{2})?\s*" + AmOrPm + @"|[0-9]{1,2}:[0-9]{2})" + RangeJoin + @"[0-9]{1,2}(?![0-9])))";
         internal const string VagueDate =

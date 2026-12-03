@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -30,7 +31,7 @@ namespace ReTime
             while (watch.ElapsedMilliseconds < milliseconds);
         }
 
-        private static void CheckBoard(string directory, string picture)
+        private static void CheckBoard(string directory)
         {
             var store = new ReTimeStore(directory);
             var prefs=store.Settings;
@@ -69,14 +70,6 @@ namespace ReTime
                 Require(!form.TopMost && placement.AccessibleName.Contains("当前置底"), "Cannot pin below.");
                 placement.PerformClick();
                 Require(form.TopMost && placement.AccessibleName.Contains("当前置顶"), "Cannot pin above.");
-                if (picture != null)
-                {
-                    using (var image = new System.Drawing.Bitmap(form.Width, form.Height))
-                    {
-                        form.DrawToBitmap(image, form.ClientRectangle);
-                        image.Save(picture, System.Drawing.Imaging.ImageFormat.Png);
-                    }
-                }
                 int fullHeight = form.Height;
                 ControlOf<Button>(form, "compactButton").PerformClick();
                 Require(form.Height < fullHeight, "Compact button did not resize window.");
@@ -122,10 +115,10 @@ namespace ReTime
                 var dialog=Application.OpenForms.OfType<DeskSettingsDialog>().Single();
                 try
                 {
-                    ControlOf<ComboBox>(dialog,"languageChoice").SelectedItem=english ? "English" : "简体中文";
+                    ControlOf<RadioButton>(dialog,english ? "languageChoice1" : "languageChoice0").PerformClick();
                     Require(dialog.Text==(english ? "Desktop settings" : "桌面设置") &&
                         ((Button)dialog.AcceptButton).Text==(english ? "Save" : "保存") &&
-                        ControlOf<ComboBox>(dialog,"sideChoice").SelectedItem.ToString()==(english ? "Right edge" : "屏幕右侧"),
+                        ControlOf<SegmentedChoice>(dialog,"sideChoice").SelectedText==(english ? "Right edge" : "屏幕右侧"),
                         "The visible settings dialog did not change language in place.");
                     Require(ControlOf<Button>(board,"captureMode").Text==(english ? "Quiet" : "安静模式"),
                         "The visible board did not change while settings were open.");
@@ -221,11 +214,87 @@ namespace ReTime
             {
                 editor.Show();
                 ControlOf<TextBox>(editor,"reminderTitle").Text="明天九点结束";
-                ControlOf<ComboBox>(editor,"itemMode").SelectedIndex=1;
+                ControlOf<RadioButton>(editor,"itemMode1").PerformClick();
                 Require(editor.IsQuiet && editor.DueTime==expected && editor.ReminderTitle=="明天九点结束",
                     "Changing an existing title or mode unexpectedly replaced its saved schedule.");
             }
             Console.WriteLine("PASS calendar: extracted time, quiet mode, manual override and existing item editing");
+        }
+
+        private static void SavePreview(Form form, string path)
+        {
+            form.PerformLayout();
+            form.Refresh();
+            Pump(80);
+            using (var image = new Bitmap(form.Width, form.Height))
+            {
+                form.DrawToBitmap(image, new Rectangle(Point.Empty, form.Size));
+                image.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            }
+        }
+
+        private static void CheckAppearance(string directory, string picture)
+        {
+            var store = new ReTimeStore(directory);
+            var nextDay = DateTime.Today.AddDays(1);
+            store.Add("项目例会", nextDay.AddHours(9.5), false);
+            store.Add("整理会议纪要", nextDay.AddHours(15), true);
+            store.Add("确认下次讨论的议题", null, true);
+            var prefs = store.Settings;
+            prefs.Language = UiLanguage.Chinese;
+            store.SaveSettings(prefs);
+            using (var board = new MainForm(store))
+            {
+                board.Show();
+                Pump(100);
+                var input = ControlOf<TextBox>(board,"captureInput");
+                Require(input.Font.SizeInPoints >= 11 && Paper.Row.SizeInPoints >= 11 &&
+                    Paper.Small.SizeInPoints >= 9.5f, "Windows capture, task or secondary text is too small.");
+                var mode = ControlOf<Button>(board,"captureMode");
+                Require(input.Right <= mode.Left && mode.Right <= ControlOf<Button>(board,"addButton").Left,
+                    "The capture input overlaps its mode or submit button.");
+                var list = ControlOf<ListBox>(board, "reminderList");
+                Require(list.ItemHeight >= Math.Ceiling(68 * board.DeviceDpi / 96.0),
+                    "The list rows do not have space for the larger font.");
+                if (picture != null) SavePreview(board, picture);
+                foreach (var language in new[] { UiLanguage.Chinese, UiLanguage.English })
+                {
+                    prefs.Language = language;
+                    UiLanguage.Use(language);
+                    using (var settings = new DeskSettingsDialog(prefs))
+                    {
+                        settings.Show(board);
+                        Pump(80);
+                        var choices = new[] { "languageChoice", "placementChoice", "sideChoice" };
+                        foreach (string group in choices)
+                        {
+                            var buttons = ControlOf<SegmentedChoice>(settings, group).Controls.OfType<RadioButton>().ToArray();
+                            Require(buttons.Length >= 2 && buttons.Count(b => b.Checked) == 1, "Missing selection in " + group);
+                            foreach (var button in buttons)
+                            {
+                                var label = TextRenderer.MeasureText(button.Text, button.Font, Size.Empty,
+                                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                                Require(button.Visible && button.Width >= label.Width && button.Height >= label.Height,
+                                    "Clipped setting option: " + button.Text);
+                            }
+                        }
+                        if (picture != null)
+                        {
+                            string name = language == UiLanguage.English ? "settings-en.png" : "settings-zh.png";
+                            SavePreview(settings, Path.Combine(Path.GetDirectoryName(picture), name));
+                        }
+                        var middle = ControlOf<RadioButton>(settings, "placementChoice1");
+                        middle.PerformClick();
+                        ControlOf<RadioButton>(settings, "sideChoice0").PerformClick();
+                        ControlOf<TrackBar>(settings, "opacityChoice").Value = 72;
+                        var changed = store.Settings;
+                        settings.ApplyTo(changed);
+                        Require(changed.Placement == "normal" && changed.Side == "left" && changed.Opacity == 72,
+                            "Settings selections did not apply.");
+                    }
+                }
+            }
+            Console.WriteLine("PASS Windows typography, bilingual settings layout and controls");
         }
 
         [STAThread]
@@ -235,7 +304,14 @@ namespace ReTime
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             var fixture = Path.Combine(Path.GetTempPath(), "ReTime-gui-" + Guid.NewGuid().ToString("N"));
-            try { CheckBoard(fixture, args.Length == 1 ? args[0] : null); CheckLanguage(Path.Combine(fixture,"languages")); CheckEditor(); return 0; }
+            try
+            {
+                CheckBoard(fixture);
+                CheckLanguage(Path.Combine(fixture,"languages"));
+                CheckEditor();
+                CheckAppearance(Path.Combine(fixture,"appearance"), args.Length == 1 ? args[0] : null);
+                return 0;
+            }
             catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
             finally { if (Directory.Exists(fixture)) Directory.Delete(fixture, true); }
         }
