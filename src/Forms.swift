@@ -142,9 +142,10 @@ struct DeskSettings: View {
         VStack(alignment: .leading, spacing: 4) {
           Text(language("到点提醒")).fontWeight(.medium)
           Text(language(desktop.notificationStatus)).font(.caption).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
         Spacer()
-        Button(language("通知设置")) { desktop.setReminderNotifications() }
+        Button(language("通知设置")) { desktop.setReminderNotifications() }.fixedSize()
       }
     }.font(.system(size: 13)).padding(18).frame(width: 310).tint(Ink.text)
       .environment(\.locale, language.locale)
