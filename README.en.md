@@ -8,11 +8,11 @@ ReTime is a translucent desktop list for Windows and macOS. Keep it above other 
 
 ## Switch languages
 
-The **1.5.0 preview** supports English and Simplified Chinese. Open **Desktop Settings** in the top-right toolbar and choose **English** or **简体中文** under **语言 / Language**. On Mac your choice takes effect and is saved immediately. On Windows the board previews your choice immediately. Click **Save** to keep it, or **Cancel** to return to the previous language. Your draft, saved titles, and scheduled times are preserved.
+The **1.5.2 preview** supports English and Simplified Chinese. Open **Desktop Settings** in the top-right toolbar and choose **English** or **简体中文** under **语言 / Language**. On Mac your choice takes effect and is saved immediately. On Windows the board previews your choice immediately. Click **Save** to keep it, or **Cancel** to return to the previous language. Your draft, saved titles, and scheduled times are preserved.
 
 Both input languages work with either interface. Check the preview before pressing Enter, or use the calendar button to set the time yourself.
 
-In the 1.5.1 test build, a spoken hour without a date or AM/PM uses its next occurrence. At 4:41 PM, `Meeting at 5` or `5点开会` picks 5:00 PM today. Entering `Meeting at 5 am` picks 5:00 AM tomorrow. The Windows list and settings also use larger type.
+On both Windows and macOS, a spoken hour without a date or AM/PM uses its next occurrence. At 4:41 PM, `Meeting at 5` or `5点开会` picks 5:00 PM today. Entering `Meeting at 5 am` or `05:00 Meeting` picks 5:00 AM tomorrow.
 
 | Try typing | What gets scheduled |
 | --- | --- |
@@ -24,19 +24,27 @@ In the 1.5.1 test build, a spoken hour without a date or AM/PM uses its next occ
 
 In reminder mode, a timed note can alert you. In quiet mode, it keeps its place in the timeline and stays silent. Click a saved note to change its time or mode. Keep ReTime running on Windows to receive alerts. On macOS, allow notifications if you want system alerts.
 
-## Download ReTime 1.5.0 preview
+## Download ReTime 1.5.2 preview
 
 | Your computer | Download |
 | --- | --- |
-| Windows 10 22H2 or Windows 11, x64 | [Windows installer (EXE)](https://github.com/fantasea111/ReTime/releases/download/v1.5.0/ReTime-1.5.0-Windows-x64-Setup.exe) |
-| macOS 13 or later, Apple silicon or Intel | [Mac disk image (DMG)](https://github.com/fantasea111/ReTime/releases/download/v1.5.0/ReTime-1.5.0-macOS-universal.dmg) · [Alternative ZIP](https://github.com/fantasea111/ReTime/releases/download/v1.5.0/ReTime-1.5.0-macOS-universal.zip) |
+| Windows 10 22H2 or Windows 11, x64 | [Windows installer (EXE)](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/ReTime-1.5.2-Windows-x64-Setup.exe) |
+| macOS 13 or later, Apple silicon or Intel | [Mac disk image (DMG)](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/ReTime-1.5.2-macOS-universal.dmg) · [Alternative ZIP](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/ReTime-1.5.2-macOS-universal.zip) |
 
-The release page includes SHA-256 checksums for all three downloads. [1.5.0 release notes and checksums](https://github.com/fantasea111/ReTime/releases/tag/v1.5.0)
+The release page includes SHA-256 checksums for all three downloads. [1.5.2 release notes and checksums](https://github.com/fantasea111/ReTime/releases/tag/v1.5.2)
 
-- **macOS** — open the DMG and drag ReTime into Applications. Quit the previous version before replacing it.
-- **Windows** — run the EXE installer, then launch ReTime from the Start menu. Quit ReTime from the system tray before upgrading.
+- **macOS** — quit ReTime, open the DMG and drag ReTime into Applications. Choose **Replace** when Finder asks, then reopen ReTime from Applications.
+- **Windows** — quit ReTime from the system tray, run the EXE from the same Windows account, then launch ReTime from the Start menu.
+
+Upgrading in place keeps your existing tasks, draft and desktop settings.
 
 The preview Mac app uses an ad hoc signature and has not been notarized. The Windows preview installer is unsigned.
+
+## Windows list and settings
+
+In 1.5.2 the list and Desktop Settings both have rounded corners. Larger type makes task titles, times and settings easier to read.
+
+<img src="assets/windows-board.png" width="340" alt="Windows list in Chinese showing two scheduled tasks and one untimed task"> <img src="assets/windows-settings.png" width="280" alt="Windows Desktop Settings in English with language, window level, screen edge and opacity controls">
 
 ## Build the bilingual version
 

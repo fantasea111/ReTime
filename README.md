@@ -18,33 +18,37 @@ ReTime 适用于 Windows 和 macOS。半透明小窗可以常驻桌面，也可�
 
 界面选哪种语言，都可以输入中文或英文。输入 `Meeting tomorrow at 3 pm` 会选中明天 15:00。输入 `Remind me to stretch in 30 minutes` 会按保存时刻往后推 30 分钟。回车前仍可看时间预览、切换提醒或安静模式。
 
-## 下载 ReTime 1.5.0 预览版
+## 下载 ReTime 1.5.2 预览版
 
 | 我的电脑 | 安装包 |
 | --- | --- |
-| Windows 10 22H2 或 Windows 11，x64 | **[下载 Windows 安装程序（EXE）](https://github.com/fantasea111/ReTime/releases/download/v1.5.0/ReTime-1.5.0-Windows-x64-Setup.exe)** |
-| macOS 13 或更高版本，Apple 芯片或 Intel | **[下载 macOS 磁盘映像（DMG）](https://github.com/fantasea111/ReTime/releases/download/v1.5.0/ReTime-1.5.0-macOS-universal.dmg)** · [备用 ZIP](https://github.com/fantasea111/ReTime/releases/download/v1.5.0/ReTime-1.5.0-macOS-universal.zip) |
+| Windows 10 22H2 或 Windows 11，x64 | **[下载 Windows 安装程序（EXE）](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/ReTime-1.5.2-Windows-x64-Setup.exe)** |
+| macOS 13 或更高版本，Apple 芯片或 Intel | **[下载 macOS 磁盘映像（DMG）](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/ReTime-1.5.2-macOS-universal.dmg)** · [备用 ZIP](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/ReTime-1.5.2-macOS-universal.zip) |
 
-[查看 1.5.0 版本说明](https://github.com/fantasea111/ReTime/releases/tag/v1.5.0)
-
-<img src="assets/screenshot.png" width="396" alt="ReTime 桌面小窗，左侧列出提醒时间，右侧是事项和完成按钮，底部可以直接输入下一件事">
+[查看 1.5.2 版本说明](https://github.com/fantasea111/ReTime/releases/tag/v1.5.2)
 
 ## Windows 安装
 
-1. 下载上方的 EXE。如果已经在使用 ReTime，先右击任务栏通知区域里的 ReTime 图标，选择「退出 ReTime」。
-2. 双击 `ReTime-1.5.0-Windows-x64-Setup.exe`，按向导安装到当前用户账户。安装程序需要 .NET Framework 4.8 或更高版本，缺少时会提示。
+1.5.2 的 Windows 清单和桌面设置都使用圆角窗口。清单中的时间和事项、设置里的选项都用了更大的字号。
+
+<img src="assets/windows-board.png" width="340" alt="Windows 中文清单，展示明天的项目例会、会议纪要和一条未定时事项"> <img src="assets/windows-settings.png" width="280" alt="Windows 英文桌面设置，展示界面语言、窗口层级、收起位置和透明度">
+
+1. 下载上方的 EXE。如果电脑上已装 ReTime，先右击任务栏通知区域的 ReTime 图标，选择「退出 ReTime」，然后从原来的 Windows 用户账户运行新版安装包。
+2. 双击 `ReTime-1.5.2-Windows-x64-Setup.exe`，按向导安装到当前用户账户。安装程序需要 .NET Framework 4.8 或更高版本，缺少时会提示。
 3. 安装完成后，从开始菜单打开 ReTime。输入「明天 09:30 开会」并按回车，即可记下第一条提醒。
 
-此预览版的 EXE 尚未使用发布者证书签名，首次打开时 Windows SmartScreen 可能会显示「未知发布者」。下载来源和文件校验方法见下方。升级时重复上述安装步骤即可保留数据。需要卸载时，在 Windows 设置的应用列表中选择 ReTime，卸载后仍会保留本机事项。
+此预览版的 EXE 尚未使用发布者证书签名，首次打开时 Windows SmartScreen 可能会显示「未知发布者」。下载来源和文件校验方法见下方。覆盖安装会保留已有事项、草稿和桌面设置。需要卸载时，在 Windows 设置的应用列表中选择 ReTime，卸载后仍会保留本机事项。
 
 ## macOS 安装
 
-1. 下载并双击 `ReTime-1.5.0-macOS-universal.dmg`。如果正在使用旧版，先按 `⌘Q` 退出旧应用。
+1. 下载并双击 `ReTime-1.5.2-macOS-universal.dmg`。如果正在使用旧版，先按 `⌘Q` 退出旧应用。
 2. 在打开的磁盘窗口中，把 `ReTime.app` 拖到同一窗口的「应用程序」（Applications）文件夹。升级同名应用时，按访达提示选择「替换」。
 3. 复制完成后，在访达侧边栏推出 ReTime 磁盘，再从「应用程序」打开 ReTime。
 4. 在小窗底部输入 `明天 09:30 开会`，确认输入框上方显示的提醒时间后按回车。第一次为定时事项选择提醒时，macOS 可能询问是否允许通知。
 
 若下载了 ZIP，解压后将 `ReTime.app` 拖入「应用程序」即可。DMG 和 ZIP 包含同一份 Universal 2 应用。
+
+<img src="assets/screenshot.png" width="396" alt="ReTime 桌面小窗，左侧列出提醒时间，右侧是事项和完成按钮，底部可以直接输入下一件事">
 
 **如果 macOS 提示无法验证开发者**，这是因为本预览版采用临时签名，尚未经过 Apple 公证。确认来自本仓库且校验通过后，可以先尝试打开，再到「系统设置 → 隐私与安全性」找到 ReTime，选择「仍要打开」并确认。系统通常会记住这份应用的例外。若系统明确提示检测到恶意软件，请停止打开。[Apple 关于安全打开 Mac 应用的说明](https://support.apple.com/zh-cn/102445)
 
@@ -54,13 +58,13 @@ ReTime 适用于 Windows 和 macOS。半透明小窗可以常驻桌面，也可�
 
 | 安装包 | SHA-256 校验文件 | 验证方式 |
 | --- | --- | --- |
-| Windows EXE | [下载 EXE 校验文件](https://github.com/fantasea111/ReTime/releases/download/v1.5.0/ReTime-1.5.0-Windows-x64-Setup.exe.sha256) | 在 PowerShell 运行 `Get-FileHash .\ReTime-1.5.0-Windows-x64-Setup.exe -Algorithm SHA256`，将输出的 `Hash` 与校验文件第一段逐位比对，字母大小写均可。 |
-| macOS DMG | [下载 DMG 校验文件](https://github.com/fantasea111/ReTime/releases/download/v1.5.0/ReTime-1.5.0-macOS-universal.dmg.sha256) | 在终端运行 `shasum -a 256 -c ReTime-1.5.0-macOS-universal.dmg.sha256`，应显示文件名和 `OK`。 |
-| macOS ZIP | [下载 ZIP 校验文件](https://github.com/fantasea111/ReTime/releases/download/v1.5.0/SHA256SUMS.txt) | 在终端运行 `shasum -a 256 -c SHA256SUMS.txt`，应显示文件名和 `OK`。 |
+| Windows EXE | [下载 EXE 校验文件](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/ReTime-1.5.2-Windows-x64-Setup.exe.sha256) | 在 PowerShell 运行 `Get-FileHash .\ReTime-1.5.2-Windows-x64-Setup.exe -Algorithm SHA256`，将输出的 `Hash` 与校验文件第一段逐位比对，字母大小写均可。 |
+| macOS DMG | [下载 DMG 校验文件](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/ReTime-1.5.2-macOS-universal.dmg.sha256) | 在终端运行 `shasum -a 256 -c ReTime-1.5.2-macOS-universal.dmg.sha256`，应显示文件名和 `OK`。 |
+| macOS ZIP | [下载 ZIP 校验文件](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/SHA256SUMS.txt) | 在终端运行 `shasum -a 256 -c SHA256SUMS.txt`，应显示文件名和 `OK`。 |
 
 ## 怎样记一条事项
 
-1.5.1 测试版中，省略日期和时段的「几点」会选下一次到来的钟点。例如，本地时间 16:41 输入 `5点开会`，预览为今天 17:00；输入 `早上5点开会` 或 `05:00 开会`，预览为明天 05:00。Windows 的清单和桌面设置也已放大字号。
+在 Windows 和 macOS 上，省略日期和上午、下午的口语钟点，会选下一次到来的时刻。例如，本地时间 16:41 输入 `5点开会` 或 `Meeting at 5`，预览为今天 17:00。输入 `早上5点开会`、`Meeting at 5 am` 或 `05:00 开会` 则会选明天 05:00。
 
 时间可以写在句首、句中或句尾，也可以写成「半小时后」。提交时，ReTime 会根据电脑当前的本地日期和时区算出具体时刻。只写「明天开会」会保存为未定时事项；需要提醒时，可以补上几点，或点日历选时间。
 
@@ -110,7 +114,7 @@ ReTime 适用于 Windows 和 macOS。半透明小窗可以常驻桌面，也可�
 
 ## 旧版升级和本地数据
 
-**macOS** 的 ReTime 原名「时溯」，早期版本名为「栖时」。升级前先退出旧应用，再打开 `ReTime.app`。新版沿用原应用标识、数据目录及已登记提醒的标识，已有事项、完成记录、草稿和窗口偏好都能接续使用。此前的安装包仍可从历史发布页获取。[1.4.0 预览版](https://github.com/fantasea111/ReTime/releases/tag/v1.4.0) · [1.3.0 预览版](https://github.com/fantasea111/ReTime/releases/tag/v1.3.0) · [1.2.2 预览版](https://github.com/fantasea111/ReTime/releases/tag/v1.2.2)
+**macOS** 的 ReTime 原名「时溯」，早期版本名为「栖时」。升级前先退出旧应用，再打开 `ReTime.app`。新版沿用原应用标识、数据目录及已登记提醒的标识，已有事项、完成记录、草稿和窗口偏好都能接续使用。此前的安装包仍可从历史发布页获取。[1.5.0 预览版](https://github.com/fantasea111/ReTime/releases/tag/v1.5.0) · [1.4.0 预览版](https://github.com/fantasea111/ReTime/releases/tag/v1.4.0) · [1.3.0 预览版](https://github.com/fantasea111/ReTime/releases/tag/v1.3.0) · [1.2.2 预览版](https://github.com/fantasea111/ReTime/releases/tag/v1.2.2)
 
 事项和完成记录保存在 `~/Library/Application Support/Qishi/reminders.json`。如需备份清单，退出应用后在访达中按 `⇧⌘G`，输入 `~/Library/Application Support/Qishi/`，复制 `reminders.json` 即可。窗口位置、桌面设置和草稿保存在当前 macOS 用户的应用偏好中，备份清单文件仅包含事项及完成记录。
 
