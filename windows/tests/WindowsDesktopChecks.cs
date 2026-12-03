@@ -211,7 +211,37 @@ namespace ReTime
             Console.WriteLine("PASS real language switch, cancellation, cross-language previews, due card, restart");
         }
 
-        private static void CheckEditor()
+        private static void CheckEditorRepaint(Control control)
+        {
+            const int printClient = 0x0318, clientArea = 0x0004;
+            var stale = Color.Magenta;
+            using (var pixels = new Bitmap(control.Width, control.Height, PixelFormat.Format32bppRgb))
+            {
+                // Paint into known old pixels through the live control's window procedure.
+                using (var g = Graphics.FromImage(pixels))
+                {
+                    g.Clear(stale);
+                    var dc = g.GetHdc();
+                    try { SendMessage(control.Handle, printClient, dc, (IntPtr)clientArea); }
+                    finally { g.ReleaseHdc(dc); }
+                }
+                for (int y = 0; y < pixels.Height; y++)
+                    for (int x = 0; x < pixels.Width; x++)
+                        if (pixels.GetPixel(x, y).ToArgb() == stale.ToArgb())
+                            throw new InvalidOperationException(control.Name + " left an old pixel at " + x + "," + y);
+
+                if (control is DialogSwitch)
+                {
+                    // The space between the label and thumb, including the lower strip, is plain paper.
+                    for (int y = 2; y < pixels.Height - 2; y++)
+                        for (int x = pixels.Width / 2; x < pixels.Width * 3 / 4; x++)
+                            if (pixels.GetPixel(x, y).ToArgb() != control.BackColor.ToArgb())
+                                throw new InvalidOperationException("Unexpected ink between the time label and switch.");
+                }
+            }
+        }
+
+        private static void CheckEditor(string boardPreview)
         {
             var expected=DateTime.Today.AddDays(1).AddHours(15);
             using(var editor=new EditReminderDialog("",null,true,true))
@@ -231,11 +261,42 @@ namespace ReTime
                 name.Text="后天下午两点提交";
                 Require(!editor.DueTime.HasValue,"Typing overrode the explicit untimed choice.");
             }
-            using(var editor=new EditReminderDialog("开会",expected,false,false))
+            UiLanguage.Use(UiLanguage.Chinese);
+            using(var editor=new EditReminderDialog("整理项目纪要",expected,false,false))
             {
                 editor.Show();
+                Pump(80);
+                var schedule = ControlOf<CheckBox>(editor,"scheduled");
+                var day = ControlOf<DateTimePicker>(editor,"reminderDate");
+                var time = ControlOf<DateTimePicker>(editor,"reminderTime");
+                var remind = ControlOf<RadioButton>(editor,"itemMode0");
+                var quiet = ControlOf<RadioButton>(editor,"itemMode1");
+                CheckEditorRepaint(schedule);
+                CheckEditorRepaint(remind);
+                CheckEditorRepaint(quiet);
+                CheckEditorRepaint((Button)editor.AcceptButton);
+                CheckEditorRepaint((Button)editor.CancelButton);
+                if (boardPreview != null)
+                {
+                    using (var image = new Bitmap(editor.Width, editor.Height))
+                    {
+                        editor.DrawToBitmap(image, new Rectangle(Point.Empty, image.Size));
+                        image.Save(Path.Combine(Path.GetDirectoryName(boardPreview),"edit-zh.png"), ImageFormat.Png);
+                    }
+                }
                 ControlOf<TextBox>(editor,"reminderTitle").Text="明天九点结束";
-                ControlOf<RadioButton>(editor,"itemMode1").PerformClick();
+                quiet.PerformClick();
+                schedule.Checked = false;
+                editor.Refresh();
+                CheckEditorRepaint(schedule);
+                Require(!day.Enabled && !time.Enabled && !editor.DueTime.HasValue,
+                    "An unscheduled item still has an active date or time.");
+                schedule.Checked = true;
+                editor.Refresh();
+                CheckEditorRepaint(schedule);
+                CheckEditorRepaint(remind);
+                CheckEditorRepaint(quiet);
+                Require(day.Enabled && time.Enabled, "Restoring the schedule did not enable both date controls.");
                 Require(editor.IsQuiet && editor.DueTime==expected && editor.ReminderTitle=="明天九点结束",
                     "Changing an existing title or mode unexpectedly replaced its saved schedule.");
             }
@@ -368,7 +429,7 @@ namespace ReTime
             {
                 CheckBoard(fixture);
                 CheckLanguage(Path.Combine(fixture,"languages"));
-                CheckEditor();
+                CheckEditor(args.Length == 1 ? args[0] : null);
                 CheckAppearance(Path.Combine(fixture,"appearance"), args.Length == 1 ? args[0] : null);
                 return 0;
             }

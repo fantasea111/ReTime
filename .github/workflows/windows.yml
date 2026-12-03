@@ -43,6 +43,7 @@ jobs:
             windows/dist/ReTime-*-Windows-x64-Setup.exe
             windows/dist/ReTime-*-Windows-x64-Setup.exe.sha256
             windows/dist/board.png
+            windows/dist/edit-zh.png
             windows/dist/settings-zh.png
             windows/dist/settings-en.png
           if-no-files-found: error

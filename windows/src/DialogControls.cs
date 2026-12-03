@@ -133,6 +133,7 @@ namespace ReTime
                 TextAlign = ContentAlignment.MiddleCenter;
                 SetStyle(ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor |
                          ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+                SetStyle(ControlStyles.Opaque, false);
                 BackColor = Color.Transparent;
             }
             protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
@@ -161,6 +162,9 @@ namespace ReTime
             Cursor = Cursors.Hand;
             AccessibleRole = AccessibleRole.CheckButton;
             SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            // ButtonBase assumes the foreground owns every pixel. Paint the row's
+            // background first so gaps around the label and track stay clean.
+            SetStyle(ControlStyles.Opaque, false);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -215,6 +219,7 @@ namespace ReTime
             Font = primary ? Paper.Emphasis : Paper.Body;
             Cursor = Cursors.Hand;
             SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Opaque, false);
         }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; Invalidate(); }
