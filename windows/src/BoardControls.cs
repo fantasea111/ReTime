@@ -159,11 +159,14 @@ namespace ReTime
                 var now = DateTime.Now.Date; var day = stamp.Value.Date;
                 time = stamp.Value.ToString("HH:mm");
                 date = day == now ? "今天" : day == now.AddDays(1) ? "明天" : day == now.AddDays(-1) ? "昨天" : stamp.Value.ToString("M月d日");
-                if (!Done && stamp.Value <= DateTime.Now) date = "已到点";
+                if (!Done && !r.IsQuiet && stamp.Value <= DateTime.Now) date = "已到点";
             }
             else { time = "随时"; date = "未定时"; }
             TextRenderer.DrawText(g,time,Paper.Time,new Rectangle(Logical(3),bounds.Top+Logical(7),Logical(71),Logical(26)),Paper.Ink,
                 TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter);
+            if (!Done && stamp.HasValue && r.IsQuiet)
+                TextRenderer.DrawText(g,"静",Paper.Small,new Rectangle(Logical(56),bounds.Top+Logical(7),Logical(17),Logical(26)),Paper.Muted,
+                    TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter);
             TextRenderer.DrawText(g,date,Paper.Small,new Rectangle(Logical(3),bounds.Top+Logical(31),Logical(73),Logical(19)),Paper.Muted,
                 TextFormatFlags.NoPadding|TextFormatFlags.SingleLine);
             var titleBounds = new Rectangle(Logical(79),bounds.Top+Logical(3),Math.Max(10,bounds.Width-Logical(141)),bounds.Height-Logical(8));

@@ -2,12 +2,34 @@ import Combine
 import Darwin
 import Foundation
 
+enum CaptureMode: String, CaseIterable, Codable {
+    case reminder, quiet
+
+    var title: String { self == .quiet ? "安静模式" : "提醒模式" }
+    var symbol: String { self == .quiet ? "bell.slash" : "bell" }
+}
+
 struct Reminder: Identifiable, Codable, Equatable {
     var id: UUID
     var title: String
     var due: Date?
     var completedAt: Date?
     var createdAt: Date
+    var mode: CaptureMode = .reminder
+
+    var notificationDate: Date? { mode == .reminder && completedAt == nil ? due : nil }
+}
+
+extension Reminder {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        title = try values.decode(String.self, forKey: .title)
+        due = try values.decodeIfPresent(Date.self, forKey: .due)
+        completedAt = try values.decodeIfPresent(Date.self, forKey: .completedAt)
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
+        mode = try values.decodeIfPresent(CaptureMode.self, forKey: .mode) ?? .reminder
+    }
 }
 
 @MainActor
@@ -37,15 +59,15 @@ final class ReminderStore: ObservableObject {
     }
 
     @discardableResult
-    func add(title: String, due: Date?) -> Bool {
+    func add(title: String, due: Date?, mode: CaptureMode = .reminder) -> Bool {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return false }
-        let item = Reminder(id: UUID(), title: title, due: due, completedAt: nil, createdAt: Date())
+        let item = Reminder(id: UUID(), title: title, due: due, completedAt: nil, createdAt: Date(), mode: mode)
         return commit(items + [item])
     }
 
     @discardableResult
-    func edit(id: UUID, title: String, due: Date?) -> Bool {
+    func edit(id: UUID, title: String, due: Date?, mode: CaptureMode? = nil) -> Bool {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, let index = items.firstIndex(where: { $0.id == id }) else {
             return false
@@ -53,6 +75,7 @@ final class ReminderStore: ObservableObject {
         var updated = items
         updated[index].title = title
         updated[index].due = due
+        if let mode { updated[index].mode = mode }
         return commit(updated)
     }
 
@@ -65,7 +88,7 @@ final class ReminderStore: ObservableObject {
 
     func snooze(_ id: UUID, minutes: Int) {
         guard minutes > 0, let index = items.firstIndex(where: { $0.id == id }),
-              items[index].completedAt == nil else { return }
+              items[index].completedAt == nil, items[index].mode == .reminder else { return }
         var updated = items
         updated[index].due = Date().addingTimeInterval(Double(minutes) * 60)
         commit(updated)

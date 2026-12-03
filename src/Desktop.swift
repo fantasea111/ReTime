@@ -179,14 +179,15 @@ enum DesktopDelivery {
     }
 
     static func currentOccurrence(_ item: Reminder?, timestamp: Double?) -> Bool {
-        guard let item, item.completedAt == nil, let timestamp, let due = item.due else { return false }
+        guard let timestamp, let due = item?.notificationDate else { return false }
         return due.timeIntervalSince1970 == timestamp
     }
 
     static func railSummary(_ item: Reminder?, now: Date) -> String {
         guard let item else { return "没有待办" }
         guard let due = item.due else { return "下一件 · " + item.title }
-        return (due <= now ? "已到点 · " : "下一件 · ") + Agenda.stamp(due, now: now) + " · " + item.title
+        let prefix = item.mode == .quiet ? "安静事项 · " : (due <= now ? "已到点 · " : "下一件 · ")
+        return prefix + Agenda.stamp(due, now: now) + " · " + item.title
     }
 
     static func shouldCancel(inFutureBatch: Bool, requestedAt: Double?, activeDue: Date?, now: Date) -> Bool {
@@ -207,7 +208,7 @@ struct DueQueue {
         // Retain the handled time when an item is completed, so undoing completion
         // does not repeat the same alert. A changed time can fire again.
         delivered = delivered.filter { key, timestamp in all[key]?.due?.timeIntervalSince1970 == timestamp }
-        let due = items.filter { $0.completedAt == nil && ($0.due ?? .distantFuture) <= now }
+        let due = items.filter { $0.notificationDate.map { $0 <= now } == true }
             .sorted {
                 let lhs = $0.due ?? .distantFuture, rhs = $1.due ?? .distantFuture
                 return lhs == rhs ? $0.id.uuidString < $1.id.uuidString : lhs < rhs
@@ -240,11 +241,15 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         self.store = store ?? ReminderStore()
         self.defaults = defaults
         self.placement = WindowPlacement(defaults: defaults)
+        self.captureMode = defaults.string(forKey: "capture.mode").flatMap(CaptureMode.init(rawValue:)) ?? .reminder
         super.init()
     }
 
     @Published var opacity: Double = 0.83 {
         didSet { defaults.set(opacity, forKey: "desk.opacity"); applyStyle() }
+    }
+    @Published var captureMode: CaptureMode {
+        didSet { defaults.set(captureMode.rawValue, forKey: "capture.mode") }
     }
     @Published var placement: WindowPlacement {
         didSet {
@@ -316,9 +321,22 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         } else {
             reveal()
         }
-        subscription = store.$items.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
-            self?.refreshRail()
-            self?.syncSoon()
+        var eligible = Set(store.items.filter { $0.notificationDate != nil }.map(\.id))
+        subscription = store.$items.dropFirst().sink { [weak self] updated in
+            guard let self else { return }
+            let next = Set(updated.filter { $0.notificationDate != nil }.map(\.id))
+            let withdrawn = eligible.subtracting(next).map { self.requestPrefix + $0.uuidString }
+            if !withdrawn.isEmpty {
+                let center = UNUserNotificationCenter.current()
+                center.removePendingNotificationRequests(withIdentifiers: withdrawn)
+                center.removeDeliveredNotifications(withIdentifiers: withdrawn)
+            }
+            eligible = next
+            // @Published sends before assigning items; use the committed collection for the queue.
+            DispatchQueue.main.async { [weak self] in
+                self?.checkDue()
+                self?.syncSoon()
+            }
         }
         wakeSubscription = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
             .receive(on: DispatchQueue.main).sink { [weak self] _ in self?.syncSoon() }
@@ -574,7 +592,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         allowSystem = DesktopDelivery.authorized(settings.authorizationStatus)
         checkedPermissions = true
         if DesktopDelivery.shouldAsk(settings.authorizationStatus, requested: authRequested,
-                                     hasTimedItem: store.items.contains { $0.completedAt == nil && $0.due != nil }) {
+                                     hasTimedItem: store.items.contains { $0.notificationDate != nil }) {
             // The system prompt may be left open. Keep in-app delivery running while waiting.
             checkDue()
             await requestPermission(center)
@@ -591,7 +609,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         }
         let pending = await center.pendingNotificationRequests()
         let shown = await center.deliveredNotifications()
-        let currentItems = store.items.filter { $0.completedAt == nil && $0.due != nil }
+        let currentItems = store.items.filter { $0.notificationDate != nil }
         let byID = Dictionary(uniqueKeysWithValues: currentItems.map { ($0.id.uuidString, $0) })
         let outdated = shown.filter { note in
             let request = note.request
@@ -618,7 +636,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         }
         let existing = Dictionary(uniqueKeysWithValues: owned.map { ($0.identifier, $0) })
         for item in wanted {
-            guard let due = item.due else { continue }
+            guard let due = item.notificationDate, store.items.contains(item) else { continue }
             let id = item.id.uuidString, key = requestPrefix + id, timestamp = due.timeIntervalSince1970
             let matches = DesktopDelivery.matchesSchedule(existing[key], item: item)
             if matches && existing[key]?.content.title == DesktopDelivery.notificationTitle {
@@ -634,6 +652,13 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, due.timeIntervalSinceNow), repeats: false)
             do {
                 try await center.add(UNNotificationRequest(identifier: key, content: content, trigger: trigger))
+                // A pending write can finish after the user switched this item to quiet.
+                guard store.items.first(where: { $0.id == item.id })?.notificationDate == due else {
+                    center.removePendingNotificationRequests(withIdentifiers: [key])
+                    center.removeDeliveredNotifications(withIdentifiers: [key])
+                    planned.removeValue(forKey: id)
+                    continue
+                }
                 planned[id] = timestamp
             } catch {
                 // A name-only refresh can be retried while the existing schedule stays live.
@@ -664,9 +689,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
 
     private func refreshRail() {
         guard let railButton else { return }
-        let focused = store.items.first { $0.id == alertID && $0.completedAt == nil } ?? Agenda.ordered(store.items).first
+        let focused = store.items.first { $0.id == alertID && $0.notificationDate != nil } ?? Agenda.ordered(store.items).first
         let summary = DesktopDelivery.railSummary(focused, now: Date())
-        railButton.isDue = focused?.due.map { $0 <= Date() } ?? false
+        railButton.isDue = focused?.notificationDate.map { $0 <= Date() } ?? false
         let label = "展开 ReTime · " + summary
         if railButton.toolTip != label {
             railButton.toolTip = label
@@ -677,7 +702,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
 
     private func updateFallback() {
         refreshRail()
-        guard let id = alertID, let item = store.items.first(where: { $0.id == id }),
+        guard let id = alertID, let item = store.items.first(where: { $0.id == id && $0.notificationDate != nil }),
               folded || board?.isMiniaturized == true ||
                   placement != .top && (!NSApp.isActive || board?.occlusionState.contains(.visible) == false),
               !allowSystem || planned[id.uuidString] != item.due?.timeIntervalSince1970,
@@ -709,9 +734,10 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     }
 
     private func openNotification(_ item: Reminder, details: Bool = false) {
+        guard item.mode == .reminder else { return }
         guard board != nil else { pendingOpenID = item.id; return }
         reveal()
-        if item.completedAt == nil && (item.due ?? .distantFuture) <= Date() {
+        if item.notificationDate.map({ $0 <= Date() }) == true {
             queue.prioritize(item.id)
             alertID = item.id
         }
@@ -762,7 +788,7 @@ private struct DueToast: View {
     @ObservedObject var desktop: Desktop
     @ObservedObject var store: ReminderStore
     var body: some View {
-        if let id = desktop.alertID, let item = store.items.first(where: { $0.id == id }) {
+        if let id = desktop.alertID, let item = store.items.first(where: { $0.id == id && $0.notificationDate != nil }) {
             let graphite = Ink.foreground(opacity: desktop.opacity, secondary: false)
             let secondary = Ink.foreground(opacity: desktop.opacity, secondary: true)
             VStack(alignment: .leading, spacing: 4) {

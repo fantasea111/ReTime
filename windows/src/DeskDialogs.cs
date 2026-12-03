@@ -34,21 +34,77 @@ namespace ReTime
         private readonly TextBox name;
         private readonly CheckBox scheduled;
         private readonly DateTimePicker day, time;
-        internal string ReminderTitle { get { return name.Text.Trim(); } }
-        internal DateTime? DueTime { get { return scheduled.Checked ? day.Value.Date.Add(time.Value.TimeOfDay).AddTicks(-(time.Value.TimeOfDay.Ticks%TimeSpan.TicksPerMinute)) : (DateTime?)null; } }
-        internal EditReminderDialog(string title, DateTime? due, bool isNew, bool defaultSchedule) : base(isNew ? "添加事项" : "编辑事项",233)
+        private readonly ComboBox mode;
+        private bool manuallyScheduled, fillingSchedule;
+        private string detectedTitle;
+        private DateTime? selectedInstant;
+        internal string ReminderTitle { get { return detectedTitle ?? name.Text.Trim(); } }
+        internal bool IsQuiet { get { return mode.SelectedIndex==1; } }
+        internal DateTime? DueTime
+        {
+            get
+            {
+                if(!scheduled.Checked) return null;
+                return selectedInstant ?? day.Value.Date.AddHours(time.Value.Hour).AddMinutes(time.Value.Minute);
+            }
+        }
+        internal EditReminderDialog(string title, DateTime? due, bool isNew, bool isQuiet) : base(isNew ? "添加事项" : "编辑事项",260)
         {
             Caption("事项名称",14);
             name=Place(new TextBox { Name="reminderTitle", AccessibleName="事项名称", Text=title ?? "", MaxLength=32767 },18,42,294,27);
-            scheduled=Place(new CheckBox { Name="scheduled", Text="设置提醒时间", Checked=due.HasValue || defaultSchedule },18,82,280,25);
+            scheduled=Place(new CheckBox { Name="scheduled", Text="设置事项时间", Checked=due.HasValue || isNew },18,82,280,25);
+            selectedInstant=due;
             var initial=due ?? DateTime.Now.Date.AddMinutes(Math.Ceiling((DateTime.Now.TimeOfDay.TotalMinutes+1)/30)*30);
-            day=Place(new DateTimePicker { Name="reminderDate", AccessibleName="提醒日期", Format=DateTimePickerFormat.Custom, CustomFormat="yyyy-MM-dd" },18,118,169,28);
-            time=Place(new DateTimePicker { Name="reminderTime", AccessibleName="提醒时刻", Format=DateTimePickerFormat.Custom, CustomFormat="HH:mm", ShowUpDown=true },202,118,110,28);
+            day=Place(new DateTimePicker { Name="reminderDate", AccessibleName="事项日期", Format=DateTimePickerFormat.Custom, CustomFormat="yyyy-MM-dd" },18,118,169,28);
+            time=Place(new DateTimePicker { Name="reminderTime", AccessibleName="事项时刻", Format=DateTimePickerFormat.Custom, CustomFormat="HH:mm", ShowUpDown=true },202,118,110,28);
             if (initial>=day.MinDate && initial<=day.MaxDate) { day.Value=initial; time.Value=initial; }
-            scheduled.CheckedChanged+=(s,e)=> {day.Enabled=time.Enabled=scheduled.Checked;};
+            scheduled.CheckedChanged+=(s,e)=> {day.Enabled=time.Enabled=scheduled.Checked; TrackManualSchedule();};
+            day.ValueChanged+=(s,e)=>TrackManualSchedule();
+            time.ValueChanged+=(s,e)=>TrackManualSchedule();
             day.Enabled=time.Enabled=scheduled.Checked;
-            Footer(181);
+            var modeCaption=Caption("记事模式",162); modeCaption.Width=92;
+            mode=Place(new ComboBox { Name="itemMode", AccessibleName="记事模式", DropDownStyle=ComboBoxStyle.DropDownList },118,161,194,28);
+            mode.Items.AddRange(new object[]{"提醒模式","安静模式"});
+            mode.SelectedIndex=isQuiet ? 1 : 0;
+            if(isNew)
+            {
+                name.TextChanged+=(s,e)=>DetectSchedule(initial);
+                if(!due.HasValue && name.TextLength>0) DetectSchedule(initial);
+            }
+            Footer(209);
             Shown+=(s,e)=> { name.Focus(); name.SelectionStart=name.TextLength; };
+        }
+        private void TrackManualSchedule()
+        {
+            if(fillingSchedule) return;
+            manuallyScheduled=true;
+            detectedTitle=null;
+            selectedInstant=null;
+        }
+        private void DetectSchedule(DateTime initial)
+        {
+            if(manuallyScheduled) return;
+            var parsed=Agenda.Parse(name.Text,DateTime.Now);
+            bool wasDetected=detectedTitle!=null;
+            bool inRange=parsed.Due.HasValue && parsed.Due.Value>=day.MinDate && parsed.Due.Value<=day.MaxDate;
+            detectedTitle=inRange && parsed.Error==null ? parsed.Title : null;
+            fillingSchedule=true;
+            try
+            {
+                if(detectedTitle!=null)
+                {
+                    selectedInstant=parsed.Due;
+                    scheduled.Checked=true;
+                    day.Value=parsed.Due.Value; time.Value=parsed.Due.Value;
+                }
+                else if(parsed.Error!=null || parsed.Due.HasValue || wasDetected)
+                {
+                    selectedInstant=null;
+                    scheduled.Checked=false;
+                    if(initial>=day.MinDate && initial<=day.MaxDate) { day.Value=initial; time.Value=initial; }
+                }
+            }
+            finally { fillingSchedule=false; }
         }
         protected override void OnFormClosing(FormClosingEventArgs e)
         {

@@ -15,6 +15,7 @@ namespace ReTime
         [DataMember(IsRequired = true)] public string Title { get; internal set; }
         [DataMember(IsRequired = true)] public DateTime CreatedAt { get; internal set; }
         [DataMember] public DateTime? Due { get; internal set; }
+        [DataMember(EmitDefaultValue = false)] public bool IsQuiet { get; internal set; }
         [DataMember] public DateTime? CompletedAt { get; internal set; }
         [DataMember] internal DateTime? AcknowledgedFor { get; set; }
 
@@ -41,6 +42,7 @@ namespace ReTime
         [DataMember] public int? X { get; set; }
         [DataMember] public int? Y { get; set; }
         [DataMember] public string Draft { get; set; } = "";
+        [DataMember(EmitDefaultValue = false)] public bool QuietByDefault { get; set; }
 
         [OnDeserializing]
         private void SetDefaults(StreamingContext context)
@@ -112,27 +114,30 @@ namespace ReTime
         public List<ReminderItem> Due(DateTime now)
         {
             DateTime instant = now.ToUniversalTime();
-            return OrderedPending().Where(i => i.Due.HasValue && i.Due.Value.ToUniversalTime() <= instant && i.AcknowledgedFor != i.Due)
+            return OrderedPending().Where(i => !i.IsQuiet && i.Due.HasValue && i.Due.Value.ToUniversalTime() <= instant && i.AcknowledgedFor != i.Due)
                 .Select(i => i.Copy()).ToList();
         }
 
-        public void Add(string title, DateTime? due)
+        public void Add(string title, DateTime? due, bool? isQuiet = null)
         {
             title = CleanTitle(title);
             var updated = CopyItems(items);
-            updated.Add(new ReminderItem { Id = Guid.NewGuid(), Title = title, Due = due, CreatedAt = clock() });
+            updated.Add(new ReminderItem { Id = Guid.NewGuid(), Title = title, Due = due,
+                IsQuiet = isQuiet ?? prefs.QuietByDefault, CreatedAt = clock() });
             Commit(updated, true);
         }
 
-        public void Edit(Guid id, string title, DateTime? due)
+        public void Edit(Guid id, string title, DateTime? due, bool? isQuiet = null)
         {
             title = CleanTitle(title);
             var updated = CopyItems(items);
             var item = Find(updated, id);
-            if (item.Title == title && item.Due == due) return;
-            if (item.Due != due) item.AcknowledgedFor = null;
+            bool quiet = isQuiet ?? item.IsQuiet;
+            if (item.Title == title && item.Due == due && item.IsQuiet == quiet) return;
+            if (item.Due != due || item.IsQuiet != quiet) item.AcknowledgedFor = null;
             item.Title = title;
             item.Due = due;
+            item.IsQuiet = quiet;
             Commit(updated, true);
         }
 
@@ -149,7 +154,7 @@ namespace ReTime
             if (minutes <= 0) throw new ArgumentOutOfRangeException("minutes");
             var updated = CopyItems(items);
             var item = Find(updated, id);
-            if (item.CompletedAt.HasValue) return;
+            if (item.CompletedAt.HasValue || item.IsQuiet) return;
             item.Due = clock().ToUniversalTime().AddMinutes(minutes).ToLocalTime();
             item.AcknowledgedFor = null;
             Commit(updated, true);
@@ -166,7 +171,7 @@ namespace ReTime
         {
             var updated = CopyItems(items);
             var item = Find(updated, id);
-            if (!item.Due.HasValue || item.Due.Value.ToUniversalTime() > clock().ToUniversalTime() || item.CompletedAt.HasValue ||
+            if (item.IsQuiet || !item.Due.HasValue || item.Due.Value.ToUniversalTime() > clock().ToUniversalTime() || item.CompletedAt.HasValue ||
                 item.AcknowledgedFor == item.Due) return;
             item.AcknowledgedFor = item.Due;
             Commit(updated, false);
@@ -181,7 +186,7 @@ namespace ReTime
             foreach (var restored in previous)
             {
                 ReminderItem item;
-                if (current.TryGetValue(restored.Id, out item) && restored.Due == item.Due)
+                if (current.TryGetValue(restored.Id, out item) && restored.Due == item.Due && restored.IsQuiet == item.IsQuiet)
                     restored.AcknowledgedFor = item.AcknowledgedFor;
             }
             Commit(previous, false);

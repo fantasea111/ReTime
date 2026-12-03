@@ -16,7 +16,7 @@ namespace ReTime
         private readonly PictureBox brandIcon = new PictureBox();
         private readonly CaptureBox entry = new CaptureBox();
         private readonly ReminderList list = new ReminderList();
-        private readonly Button rail, pending, completed, later, dismiss, undo;
+        private readonly Button rail, pending, completed, later, dismiss, undo, captureMode;
         private readonly MarkButton foldButton, layerButton, settingsButton, compactButton, calendarButton, enterButton;
         private readonly ToolTip tips = new ToolTip { ShowAlways = true };
         private readonly NotifyIcon tray = new NotifyIcon();
@@ -72,7 +72,13 @@ namespace ReTime
             hint.TextAlign=ContentAlignment.MiddleLeft;
             undo=Paper.TextButton("undoButton","撤销",(s,e)=>Undo());
             tips.SetToolTip(undo,"撤销上一次事项操作  Ctrl+Z");
-            calendarButton=new MarkButton("scheduleButton","选择提醒日期与时间",Mark.Calendar,(s,e)=>EditItem(null));
+            captureMode=Paper.TextButton("captureMode","提醒模式",(s,e)=>
+            {
+                SetCaptureMode(!prefs.QuietByDefault);
+                entry.Focus();
+            });
+            captureMode.Font=Paper.Small;
+            calendarButton=new MarkButton("scheduleButton","选择事项日期与时间",Mark.Calendar,(s,e)=>EditItem(null));
             enterButton=new MarkButton("addButton","添加事项",Mark.Enter,(s,e)=>Submit());
             tips.SetToolTip(calendarButton,"选择日期与时间"); tips.SetToolTip(enterButton,"添加事项（回车）");
             entry.Name="captureInput"; entry.AccessibleName="时间和事项";
@@ -82,9 +88,9 @@ namespace ReTime
             entry.TextChanged+=(s,e)=>{ prefs.Draft=entry.Text; feedback=""; MarkPreferences(); UpdateHint(); };
             entry.KeyDown+=(s,e)=>{ if(e.KeyCode==Keys.Enter && !entry.IsComposing && !e.Control && !e.Alt)
                 { e.SuppressKeyPress=true; Submit(); } };
-            entry.HandleCreated+=(s,e)=>SetCue(entry.Handle,0x1501,new IntPtr(1),"时间＋事项，或只写事项");
+            entry.HandleCreated+=(s,e)=>SetCue(entry.Handle,0x1501,new IntPtr(1),"记一件事，例如：明天下午三点开会");
             board.Paint+=(s,e)=>{ using(var pen=new Pen(Paper.Line)) e.Graphics.DrawLine(pen,P(12),hint.Top-P(3),board.Width-P(12),hint.Top-P(3)); };
-            board.Controls.AddRange(new Control[]{header,alertBar,list,empty,hint,undo,calendarButton,entry,enterButton});
+            board.Controls.AddRange(new Control[]{header,alertBar,list,empty,captureMode,hint,undo,calendarButton,entry,enterButton});
             rail=Paper.TextButton("edgeRail","ReTime",(s,e)=>RevealBoard()); rail.Font=Paper.Small;
             rail.Paint+=DrawRail;
             rail.AccessibleName="展开 ReTime 提醒清单";
@@ -104,6 +110,7 @@ namespace ReTime
             tray.MouseClick+=(s,e)=>{ if(e.Button==MouseButtons.Left) RevealBoard(); };
             tray.BalloonTipClicked+=(s,e)=>
             {
+                if (!store.Due(DateTime.Now).Any(item=>item.Id==balloonItem)) return;
                 RevealBoard();
                 SwitchTab(false);
                 for (int i=0; i<list.Items.Count; i++)
@@ -141,7 +148,8 @@ namespace ReTime
             int footer=h-68;
             BoundsOf(list,12,49+alertHeight,inner-24,Math.Max(1,footer-52-alertHeight));
             empty.Bounds=list.Bounds;
-            BoundsOf(hint,15,footer+1,inner-83,21); BoundsOf(undo,inner-64,footer,50,23);
+            BoundsOf(captureMode,9,footer,71,23);
+            BoundsOf(hint,85,footer+1,inner-151,21); BoundsOf(undo,inner-64,footer,50,23);
             BoundsOf(calendarButton,9,footer+24,32,31); BoundsOf(entry,46,footer+29,inner-96,27);
             BoundsOf(enterButton,inner-43,footer+24,32,31);
             header.Invalidate(); board.Invalidate(); list.ApplyDpi();
@@ -313,20 +321,33 @@ namespace ReTime
             header.Invalidate(); UpdateAlerts(); UpdateHint();
         }
         private static string CountText(int n) { return n>99 ? "99+" : n.ToString(); }
+        private void SetCaptureMode(bool quiet)
+        {
+            if(prefs.QuietByDefault==quiet) return;
+            prefs.QuietByDefault=quiet;
+            feedback="";
+            MarkPreferences(); UpdateHint(); SavePreferences();
+        }
         private void UpdateHint()
         {
             if(!ready) return;
             var result=Agenda.Parse(entry.Text,DateTime.Now);
             bool hasText=!string.IsNullOrWhiteSpace(entry.Text);
+            captureMode.Text=prefs.QuietByDefault ? "安静模式" : "提醒模式";
+            captureMode.AccessibleName=captureMode.Text;
+            string modeHelp=prefs.QuietByDefault ? "保留事项时间，到点不提醒。点击切换为提醒模式。" : "识别事项时间，到点提醒。点击切换为安静模式。";
+            captureMode.AccessibleDescription=modeHelp; tips.SetToolTip(captureMode,modeHelp);
             hint.Text=feedback.Length>0 && DateTime.Now<feedbackEnds ? feedback : !hasText ? "" :
-                !string.IsNullOrEmpty(result.Error) ? result.Error : result.Due.HasValue ? "提醒  "+Agenda.Stamp(result.Due.Value,DateTime.Now) : "仅记录，不设提醒";
+                !string.IsNullOrEmpty(result.Error) ? result.Error : result.Due.HasValue ?
+                Agenda.Stamp(result.Due.Value,DateTime.Now)+(prefs.QuietByDefault ? " · 不提醒" : " · 到点提醒") : "仅记录，不设提醒";
+            tips.SetToolTip(hint,hint.Text);
             enterButton.Enabled=hasText && string.IsNullOrEmpty(result.Error) && !string.IsNullOrWhiteSpace(result.Title);
         }
         private void Submit()
         {
             var r=Agenda.Parse(entry.Text,DateTime.Now);
             if(!string.IsNullOrEmpty(r.Error) || string.IsNullOrWhiteSpace(r.Title)) { UpdateHint(); return; }
-            if(Alter(()=>store.Add(r.Title,r.Due),"已添加"))
+            if(Alter(()=>store.Add(r.Title,r.Due,prefs.QuietByDefault),"已添加"))
             {
                 entry.Clear(); prefs.Draft=""; SavePreferences(); showDone=false; UpdateList(); Feedback("已添加"); entry.Focus();
             }
@@ -335,12 +356,13 @@ namespace ReTime
         {
             if(dialogOpen) return;
             var parsed=Agenda.Parse(entry.Text,DateTime.Now);
-            using(var dlg=new EditReminderDialog(item==null ? parsed.Title : item.Title,item==null ? parsed.Due : item.Due,item==null,item==null))
+            using(var dlg=new EditReminderDialog(item==null ? parsed.Title : item.Title,item==null ? parsed.Due : item.Due,
+                item==null,item==null ? prefs.QuietByDefault : item.IsQuiet))
             {
                 if(ShowDeskDialog(dlg)!=DialogResult.OK) return;
-                if(item!=null) Alter(()=>store.Edit(item.Id,dlg.ReminderTitle,dlg.DueTime),"已保存");
-                else if(Alter(()=>store.Add(dlg.ReminderTitle,dlg.DueTime),"已添加"))
-                { entry.Clear(); SavePreferences(); showDone=false; UpdateList(); Feedback("已添加"); }
+                if(item!=null) Alter(()=>store.Edit(item.Id,dlg.ReminderTitle,dlg.DueTime,dlg.IsQuiet),"已保存");
+                else if(Alter(()=>store.Add(dlg.ReminderTitle,dlg.DueTime,dlg.IsQuiet),"已添加"))
+                { entry.Clear(); SetCaptureMode(dlg.IsQuiet); SavePreferences(); showDone=false; UpdateList(); Feedback("已添加"); }
             }
         }
         private DialogResult ShowDeskDialog(Form dialog)
@@ -363,7 +385,7 @@ namespace ReTime
             var menu=new ContextMenuStrip();
             menu.Items.Add("编辑事项",null,(s,e)=>EditItem(item));
             menu.Items.Add(item.CompletedAt.HasValue ? "恢复到待办" : "标为完成",null,(s,e)=>Alter(()=>store.Toggle(item.Id),"已更新"));
-            if(!item.CompletedAt.HasValue) menu.Items.Add("稍后 10 分钟",null,(s,e)=>Alter(()=>store.Snooze(item.Id,10),"已延后 10 分钟"));
+            if(!item.CompletedAt.HasValue && !item.IsQuiet) menu.Items.Add("稍后 10 分钟",null,(s,e)=>Alter(()=>store.Snooze(item.Id,10),"已延后 10 分钟"));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("删除事项",null,(s,e)=>Alter(()=>store.Remove(item.Id),"已删除，可撤销"));
             menu.Closed+=(s,e)=>BeginInvoke(new Action(menu.Dispose));

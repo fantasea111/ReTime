@@ -40,7 +40,27 @@ struct CoreChecks {
         try require(store.add(title: "  提交草稿 🖋️　", due: nil), "unscheduled capture")
         let original = store.items[0]
         try require(original.title == "提交草稿 🖋️" && original.due == nil, "trim without losing content")
-        let now = Date()
+        let now = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970))
+        let legacyDirectory = folder.appendingPathComponent("pre-mode")
+        try FileManager.default.createDirectory(at: legacyDirectory, withIntermediateDirectories: true)
+        let legacyJSON: [[String: Any]] = [[
+            "id": UUID().uuidString, "title": "旧版会议", "due": now.timeIntervalSinceReferenceDate,
+            "createdAt": now.timeIntervalSinceReferenceDate
+        ]]
+        try JSONSerialization.data(withJSONObject: legacyJSON)
+            .write(to: legacyDirectory.appendingPathComponent("reminders.json"))
+        let migrated = ReminderStore(directory: legacyDirectory)
+        let legacy = migrated.items[0]
+        try require(legacy.mode == .reminder && legacy.notificationDate == now, "legacy timed item still alerts")
+        try require(migrated.edit(id: legacy.id, title: legacy.title, due: now, mode: .quiet), "mute existing item")
+        let quiet = migrated.items[0]
+        try require(quiet.due == now && quiet.notificationDate == nil, "silent timed item retains the date")
+        try require(migrated.edit(id: quiet.id, title: "安静的会议", due: now), "title-only edit")
+        migrated.snooze(quiet.id, minutes: 10)
+        try require(migrated.items[0].mode == .quiet && migrated.items[0].due == now, "quiet item stays quiet")
+        try require(ReminderStore(directory: legacyDirectory).items == migrated.items, "quiet mode persists")
+        try require(migrated.undo() && migrated.undo() && migrated.items[0] == legacy, "undo restores alert mode")
+        print("PASS legacy reminder records, timed quiet items, editing, cold reopen and undo")
         try require(store.edit(id: original.id, title: "交稿", due: now), "edit")
         try require(store.items[0].id == original.id && store.items[0].createdAt == original.createdAt, "stable identity")
         try require(!store.edit(id: original.id, title: "", due: nil), "empty edit preserves item")

@@ -22,6 +22,13 @@ struct DesktopChecks {
         defer { try? FileManager.default.removeItem(at: fixture) }
         func launch() -> Desktop { Desktop(store: store, defaults: defaults) }
 
+        let capture = launch()
+        precondition(capture.captureMode == .reminder)
+        precondition(store.add(title: "保留提醒", due: Date(), mode: capture.captureMode))
+        capture.captureMode = .quiet
+        precondition(launch().captureMode == .quiet && store.items[0].notificationDate != nil)
+        capture.captureMode = .reminder
+        precondition(launch().captureMode == .reminder)
         precondition(launch().placement == .top)
         defaults.set(true, forKey: "desk.pinned")
         precondition(launch().placement == .top)
@@ -48,6 +55,25 @@ struct DesktopChecks {
     @MainActor
     static func main() {
         checkWindowPlacement()
+        #if !DESKTOP_STUB
+        var newTiming = EditorTiming(newItem: true, title: "09: 开会", due: nil)
+        precondition(!newTiming.scheduled)
+        newTiming.infer(from: "明天 09:30 开会")
+        precondition(newTiming.scheduled && newTiming.inferredTitle == "开会")
+        newTiming.infer(from: "开会")
+        precondition(!newTiming.scheduled && newTiming.inferredTitle == nil)
+        let manualDate = Date(timeIntervalSince1970: 10_000)
+        newTiming.chooseTime(true, date: manualDate)
+        newTiming.infer(from: "明天 15:30 收集资料")
+        precondition(newTiming.scheduled && newTiming.date == manualDate && newTiming.inferredTitle == nil)
+        for original: Date? in [nil, manualDate] {
+            var existing = EditorTiming(newItem: false, title: "旧事项", due: original)
+            existing.infer(from: "下午三点汇报")
+            precondition(existing.inferredTitle == nil && existing.scheduled == (original != nil))
+            if let original { precondition(existing.date == original) }
+        }
+        print("PASS calendar editor · inferred and removed time, incomplete input, explicit date and existing items")
+        #endif
         let primary = NSRect(x: 0, y: 65, width: 1280, height: 713)
         let left = NSRect(x: -1536, y: 24, width: 1536, height: 900)
         let original = NSRect(x: -1450, y: 100, width: 396, height: 365)
@@ -94,6 +120,21 @@ struct DesktopChecks {
         precondition(DesktopDelivery.shouldCancel(inFutureBatch: false, requestedAt: future.timeIntervalSince1970, activeDue: future, now: now))
         var first = Reminder(id: UUID(), title: "开会", due: past, completedAt: nil, createdAt: past)
         let second = Reminder(id: UUID(), title: "复盘", due: now, completedAt: nil, createdAt: past)
+        let quiet = Reminder(id: UUID(), title: "整理笔记", due: past, completedAt: nil, createdAt: past, mode: .quiet)
+        precondition(Agenda.ordered([second, quiet]).first == quiet)
+        precondition(DesktopDelivery.railSummary(quiet, now: now).contains("安静事项"))
+        precondition(!DesktopDelivery.railSummary(quiet, now: now).contains("已到点"))
+        precondition(!DesktopDelivery.currentOccurrence(quiet, timestamp: past.timeIntervalSince1970))
+        precondition(DesktopDelivery.shouldCancel(inFutureBatch: false, requestedAt: past.timeIntervalSince1970,
+                                                  activeDue: quiet.notificationDate, now: now))
+        var mutedQueue = DueQueue()
+        mutedQueue.refresh(items: [first, quiet], now: now)
+        precondition(mutedQueue.ids == [first.id])
+        var muted = first
+        muted.mode = .quiet
+        mutedQueue.refresh(items: [muted, quiet], now: now)
+        precondition(mutedQueue.ids.isEmpty)
+        print("PASS quiet timed notes · sorted, no permission requirement, queue removal and stale notification rejection")
         precondition(DesktopDelivery.railSummary(first, now: now).contains("已到点"))
         precondition(DesktopDelivery.railSummary(first, now: now).contains("开会"))
         precondition(DesktopDelivery.railSummary(second, now: past).contains("下一件 · 今天"))

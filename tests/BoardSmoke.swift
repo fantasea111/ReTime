@@ -323,6 +323,19 @@ struct BoardSmoke {
         try require(input(host)?.stringValue == "明天 09:30 开会", "重建面板未找回草稿")
         try press("qishi.capture.add")
         guard let meeting = store.items.first, meeting.title == "开会" else { throw SmokeFailure("添加按钮未保存事项") }
+        try press("qishi.capture.mode")
+        try require(desktop.captureMode == .quiet && preferences.string(forKey: "capture.mode") == "quiet",
+                    "安静模式没有写入新事项偏好")
+        try enter("明天 10:30 整理资料", in: host, submit: false)
+        let quietPreview = try exposedText()
+        try require(quietPreview.contains("安静记录"), "输入预览未说明安静记录")
+        try press("qishi.capture.add")
+        guard let quietItem = store.items.last, quietItem.mode == .quiet && quietItem.due != nil
+        else { throw SmokeFailure("安静事项没有保留时间和模式") }
+        try press("qishi.capture.mode")
+        try require(desktop.captureMode == .reminder && store.items.first?.notificationDate != nil
+                    && store.items.last?.notificationDate == nil, "切换新事项模式影响已存事项")
+        store.remove(quietItem.id)
         try enter("明天 15:00 整理会议纪要", in: host)
         try enter("确认下次讨论的议题", in: host)
         try require(store.items.count == 3 && store.items[1].due != nil && store.items[2].due == nil, "输入并回车保存的事项有误")

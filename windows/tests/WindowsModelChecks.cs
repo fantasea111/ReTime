@@ -41,7 +41,33 @@ namespace ReTime
             Expect("今天 09:00 工作","工作",At(2026,12,31,9,0),now);
             Expect("14:10 开会","开会",At(2026,12,31,14,10),now);
             Expect("开会","开会",null,now);
-            Expect("确认 15:00 的会议","确认 15:00 的会议",null,now);
+            Expect("确认 15:00 的会议","确认会议",At(2026,12,31,15,0),now);
+            Expect("开会，明天下午三点","开会",At(2027,1,1,15,0),now);
+            Expect("提醒我明天下午三点开会","开会",At(2027,1,1,15,0),now);
+            Expect("明天下午开会，三点开始","开会，开始",At(2027,1,1,15,0),now);
+            Expect("先在明天 09:30 和同事核对报价","先和同事核对报价",At(2027,1,1,9,30),now);
+            Expect("带  A 稿明早八点去评审","带  A 稿去评审",At(2027,1,1,8,0),now);
+            Expect("Review 15:00 proposal","Review proposal",At(2026,12,31,15,0),now);
+            Expect("下周三三点回电","回电",At(2027,1,6,3,0),now);
+            Expect("同客户开会下星期一上午九点零五分","同客户开会",At(2027,1,4,9,5),now);
+            Expect("开会定在今晚八点一刻","开会",At(2026,12,31,20,15),now);
+            Expect("提案 12/31 23:00","提案",At(2026,12,31,23,0),now);
+            Expect("交报价 2027-01-02 11:00","交报价",At(2027,1,2,11,0),now);
+            Expect("2027/01/02 上午九点核对清单","核对清单",At(2027,1,2,9,0),now);
+            Expect("半小时后提醒我喝水","喝水",At(2026,12,31,14,40,25),now);
+            Expect("請交稿，十五分钟后","請交稿",At(2026,12,31,14,25,25),now);
+            Expect("喝水安排在一个半小时后","喝水",At(2026,12,31,15,40,25),now);
+            Expect("一小时二十分钟后打电话","打电话",At(2026,12,31,15,30,25),now);
+            Expect("十分钟后天气转晴","天气转晴",At(2026,12,31,14,20,25),now);
+            Expect("写一点代码","写一点代码",null,now);
+            Expect("封面改大一点","封面改大一点",null,now);
+            Expect("一点建议","一点建议",null,now);
+            Expect("整理三个重点","整理三个重点",null,now);
+            Expect("明天下午开会","明天下午开会",null,now);
+            Expect("整理版本 2.3.1 的需求","整理版本 2.3.1 的需求",null,now);
+            Expect("Review 方案 #23","Review 方案 #23",null,now);
+            foreach (string text in new[] { "会议 9:00 到 11:00", "讨论时间是下午三到五点", "十分钟后或半小时后交稿", "下周一或周三九点开会", "周末下午三点约饭", "交报价 2027-02-30 11:00", "资料 14:70", "提醒我明天下午三点", "请在明天 9:00 提醒我" })
+                Check(Agenda.Parse(text, now).Error != null, "Ambiguous time or missing title accepted: " + text);
             Expect("周五 15:00 开会","开会",At(2027,1,1,15,0),now);
             Expect("周四 09:00 开会","开会",At(2027,1,7,9,0),now);
             Expect("12月3日 9:00 开会","开会",At(2027,12,3,9,0),now);
@@ -135,6 +161,49 @@ namespace ReTime
             Check(corrupt && File.ReadAllText(data)=="{bad-data","Damaged file must be preserved");
         }
 
+        private static void CaptureModes(string directory)
+        {
+            var now=At(2026,12,3,9,0);
+            Func<DateTime> clock=()=>now;
+            Directory.CreateDirectory(directory);
+            var legacyId=Guid.NewGuid();
+            string instant=now.ToUniversalTime().ToString("o");
+            File.WriteAllText(Path.Combine(directory,"reminders.json"),"[{\"Id\":\""+legacyId+"\",\"Title\":\"旧提醒\",\"CreatedAt\":\""+instant+"\",\"Due\":\""+instant+"\"}]");
+            File.WriteAllText(Path.Combine(directory,"settings.json"),"{}");
+            var store=new ReTimeStore(directory,clock);
+            Check(!store.Settings.QuietByDefault && store.Due(now).Single().Id==legacyId,"Legacy data keeps reminder mode");
+
+            var settings=store.Settings;
+            settings.QuietByDefault=true; store.SaveSettings(settings);
+            DateTime planned=now.AddMinutes(-5);
+            store.Add("安静事项",planned);
+            store.Add("没有时间",null,false);
+            var quiet=store.Pending.First();
+            Check(quiet.IsQuiet && quiet.Due==planned,"Quiet items must retain their time and order");
+            Check(store.Due(now).Single().Id==legacyId,"Only the existing reminder should fire");
+            store.Snooze(quiet.Id,10);
+            store.Acknowledge(quiet.Id);
+            Check(store.Pending.First().Due==planned && store.Pending.First().AcknowledgedFor==null,
+                "An obsolete alert action must not alter a quiet item");
+            var reopened=new ReTimeStore(directory,clock);
+            Check(reopened.Settings.QuietByDefault && reopened.Pending.First().IsQuiet && reopened.Due(now).Single().Id==legacyId,
+                "Restart must preserve a quiet default and individual alert eligibility");
+
+            store.Edit(quiet.Id,"已改名",planned);
+            Check(store.Pending.First().IsQuiet,"Editing a title silently changed the item mode");
+            store.Edit(quiet.Id,"已改名",planned,false);
+            Check(store.Due(now).Any(i=>i.Id==quiet.Id),"Enabling reminders on a timed item must schedule it");
+            store.Acknowledge(quiet.Id);
+            store.Edit(quiet.Id,"已改名",planned,true);
+            Check(store.Undo() && !store.Pending.First().IsQuiet && store.Due(now).All(i=>i.Id!=quiet.Id),
+                "Undoing a mode change must restore the previous dismissal");
+            store.Edit(legacyId,"旧提醒",now,true);
+            Check(store.Due(now).Count==0,"Switching a due item to quiet must withdraw its alert");
+            store.Edit(legacyId,"旧提醒",now,false);
+            Check(store.Due(now).Single().Id==legacyId && store.Settings.QuietByDefault,
+                "Enabling one item must not change the default for new items");
+        }
+
         public static int Main()
         {
             string path = Path.Combine(Path.GetTempPath(),"ReTime-model-" + Guid.NewGuid().ToString("N"));
@@ -142,6 +211,7 @@ namespace ReTime
             {
                 Parser();
                 Storage(path);
+                CaptureModes(Path.Combine(path,"modes"));
                 Console.WriteLine("Windows reminder model: " + count + " checks passed");
                 return 0;
             }

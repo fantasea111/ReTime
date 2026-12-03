@@ -33,7 +33,7 @@ struct BoardView: View {
   }
   private var alertItem: Reminder? {
     guard let id = desktop.alertID else { return nil }
-    return store.items.first { $0.id == id && $0.completedAt == nil }
+    return store.items.first { $0.id == id && $0.notificationDate != nil }
   }
   private var visible: [Reminder] {
     tab == .done ? completed : pending
@@ -149,16 +149,17 @@ struct BoardView: View {
     }
     .popover(item: $editing) { edit in
       EditorForm(
-        item: edit.item, title: edit.title, due: edit.due,
-        submit: { title, due in
+        item: edit.item, title: edit.title, due: edit.due, mode: edit.item?.mode ?? desktop.captureMode,
+        submit: { title, due, mode in
           let ok: Bool
           if let id = edit.item?.id {
-            ok = store.edit(id: id, title: title, due: due)
+            ok = store.edit(id: id, title: title, due: due, mode: mode)
           } else {
-            ok = store.add(title: title, due: due)
+            ok = store.add(title: title, due: due, mode: mode)
           }
           if ok {
             if edit.item == nil {
+              desktop.captureMode = mode
               draft = ""
               tab = .pending
             }
@@ -195,7 +196,7 @@ struct BoardView: View {
   private func row(_ item: Reminder, leading: Bool) -> some View {
     let finished = item.completedAt
     let moment = finished ?? item.due
-    let dueNow = finished == nil && (item.due ?? .distantFuture) <= now
+    let dueNow = item.notificationDate.map { $0 <= now } ?? false
     return VStack(spacing: 0) {
       HStack(spacing: 4) {
         Button {
@@ -207,10 +208,13 @@ struct BoardView: View {
                 Text(Agenda.clock(moment))
                   .font(.system(size: 17, weight: leading ? .semibold : .regular, design: .rounded))
                   .monospacedDigit()
-                Text(
-                  leading && finished == nil
-                    ? Agenda.focusTime(moment, now: now) : Agenda.day(moment, now: now)
-                )
+                HStack(spacing: 3) {
+                  if finished == nil && item.mode == .quiet {
+                    Image(systemName: item.mode.symbol).accessibilityHidden(true)
+                  }
+                  Text(leading && finished == nil && item.mode == .reminder
+                       ? Agenda.focusTime(moment, now: now) : Agenda.day(moment, now: now))
+                }
                 .font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.9)
                 .foregroundStyle(secondaryText)
               } else {
@@ -227,8 +231,8 @@ struct BoardView: View {
         }.buttonStyle(.plain).help("编辑「\(item.title)」")
           .accessibilityLabel("编辑「\(item.title)」")
           .accessibilityValue(
-            moment.map { (finished == nil ? "提醒时间 " : "完成时间 ") + Agenda.stamp($0, now: now) }
-              ?? "无提醒时间"
+            moment.map { (finished != nil ? "完成时间 " : item.mode.title + " ") + Agenda.stamp($0, now: now) }
+              ?? "未定时"
           )
           .accessibilityIdentifier("qishi.row.title.\(item.id.uuidString)")
         if !dueNow {
@@ -270,7 +274,7 @@ struct BoardView: View {
 
   @ViewBuilder private func actions(_ item: Reminder) -> some View {
     Button("编辑事项") { edit(item) }
-    if item.completedAt == nil { Button("10 分钟后提醒") { snooze(item) } }
+    if item.completedAt == nil && item.mode == .reminder { Button("10 分钟后提醒") { snooze(item) } }
     Divider()
     Button("删除事项") {
       store.remove(item.id)
@@ -312,9 +316,11 @@ struct BoardView: View {
             let parsed = capture
             Image(
               systemName: parsed.issue == nil
-                ? (parsed.due == nil ? "list.bullet" : "bell") : "exclamationmark.circle")
+                ? (parsed.due == nil ? "list.bullet" : desktop.captureMode.symbol) : "exclamationmark.circle")
             Text(
-              parsed.issue ?? parsed.due.map { Agenda.stamp($0, now: now) + " 提醒" } ?? "仅记录，不设提醒"
+              parsed.issue ?? parsed.due.map {
+                Agenda.stamp($0, now: now) + (desktop.captureMode == .quiet ? " · 安静记录" : " 提醒")
+              } ?? "仅记录，不设提醒"
             )
             .lineLimit(parsed.issue == nil ? 1 : 2)
           } else if let info = feedback {
@@ -341,9 +347,10 @@ struct BoardView: View {
         }
         .buttonStyle(.plain).foregroundStyle(secondaryText).help("选择日期和时间").accessibilityLabel(
           "选择日期和时间")
+          .accessibilityIdentifier("qishi.capture.calendar")
         ZStack(alignment: .leading) {
           if draft.isEmpty {
-            Text("时间＋事项，或只写事项").foregroundStyle(secondaryText)
+            Text("记一件事，可带时间").foregroundStyle(secondaryText)
               .lineLimit(1).allowsHitTesting(false).accessibilityHidden(true)
           }
           TextField("", text: $draft).textFieldStyle(.plain)
@@ -351,6 +358,18 @@ struct BoardView: View {
             .accessibilityLabel("输入时间和事项").accessibilityIdentifier("qishi.capture.input")
             .onChange(of: draft) { _ in now = Date() }
         }.font(.system(size: 13))
+        Button {
+          desktop.captureMode = desktop.captureMode == .quiet ? .reminder : .quiet
+        } label: {
+          HStack(spacing: 4) {
+            Image(systemName: desktop.captureMode.symbol)
+            Text(desktop.captureMode == .quiet ? "安静" : "提醒")
+          }.font(.system(size: 11)).fixedSize().frame(minHeight: 30).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).foregroundStyle(secondaryText)
+        .help(desktop.captureMode == .quiet ? "安静记录，到点不提醒。点击切换到提醒模式" : "识别时间后到点提醒。点击切换到安静模式")
+        .accessibilityLabel("新事项模式").accessibilityValue(desktop.captureMode.title)
+        .accessibilityIdentifier("qishi.capture.mode")
         Button(action: add) {
           Image(systemName: "return").font(.system(size: 15, weight: .medium))
             .frame(width: 30, height: 32).contentShape(Rectangle())
@@ -368,11 +387,13 @@ struct BoardView: View {
   private func add() {
     now = Date()
     let value = Agenda.parse(draft, now: now)
-    guard value.issue == nil, store.add(title: value.title, due: value.due) else { return }
+    guard value.issue == nil, store.add(title: value.title, due: value.due, mode: desktop.captureMode) else { return }
     draft = ""
     tab = .pending
     typing = true
-    toast(value.due.map { "已设提醒 · " + Agenda.stamp($0, now: now) } ?? "已添加事项", undo: true)
+    toast(value.due.map {
+      (desktop.captureMode == .quiet ? "已安静记录 · " : "已设提醒 · ") + Agenda.stamp($0, now: now)
+    } ?? "已添加事项", undo: true)
   }
   private func toast(_ message: String, undo: Bool) {
     feedback = message
