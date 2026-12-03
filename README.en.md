@@ -1,28 +1,24 @@
 # ReTime
 
-[简体中文](README.md) · English
+[简体中文](README.md) · English · [Download for Windows or Mac](#download-retime-152-preview)
 
-Type **“Meeting tomorrow at 3 pm”** and ReTime picks tomorrow at 3:00 PM in your computer’s local time. Press Enter to save. Each note can alert you when it is due or stay quiet on your list. ReTime remembers your choice for the next note.
+**ReTime is a desktop reminder list for Windows and macOS that lets you write a plan in your own words.** Type `Meeting tomorrow at 3 pm`. ReTime picks out the task (**Meeting**) and the time (**tomorrow, 3:00 PM**). Check the preview, choose **Remind** or **Quiet**, and press Enter.
 
-ReTime is a translucent desktop list for Windows and macOS. Keep it above other windows, pin it underneath them, or collapse it to the edge of the screen. Notes and preferences are stored on your computer.
+## One meeting, three ways to write it
 
-## Switch languages
-
-The **1.5.2 preview** supports English and Simplified Chinese. Open **Desktop Settings** in the top-right toolbar and choose **English** or **简体中文** under **语言 / Language**. On Mac your choice takes effect and is saved immediately. On Windows the board previews your choice immediately. Click **Save** to keep it, or **Cancel** to return to the previous language. Your draft, saved titles, and scheduled times are preserved.
-
-Both input languages work with either interface. Check the preview before pressing Enter, or use the calendar button to set the time yourself.
-
-On both Windows and macOS, a spoken hour without a date or AM/PM uses its next occurrence. At 4:41 PM, `Meeting at 5` or `5点开会` picks 5:00 PM today. Entering `Meeting at 5 am` or `05:00 Meeting` picks 5:00 AM tomorrow.
-
-| Try typing | What gets scheduled |
+| What you type | What lands on your list |
 | --- | --- |
-| `Meeting tomorrow at 3 pm` | Meeting, tomorrow at 3:00 PM |
-| `Remind me to stretch in 30 minutes` | stretch, 30 minutes from when you save |
-| `Call Sam on Friday at noon` | Call Sam, Friday at 12:00 PM |
-| `开会，明天下午三点` | 开会, tomorrow at 3:00 PM |
-| `Review the draft` | An untimed note |
+| `Meeting tomorrow at 3 pm` | Meeting · tomorrow at 3:00 PM |
+| `开会，明天下午三点` | 开会 · tomorrow at 3:00 PM |
+| `明天 15:00 meeting` | meeting · tomorrow at 3:00 PM |
 
-In reminder mode, a timed note can alert you. In quiet mode, it keeps its place in the timeline and stays silent. Click a saved note to change its time or mode. Keep ReTime running on Windows to receive alerts. On macOS, allow notifications if you want system alerts.
+Write the task first, lead with the time, or use an English task name with a Chinese time expression. ReTime recognizes English and Chinese times in either interface and keeps the task title in the language you wrote it. If you usually jot a note and then copy it into a calendar, that same line in ReTime fills in the title, date, and time. You can also pick the time yourself. Titles can use other languages too. For example, `明天 15:00 reunión de diseño` keeps the Spanish meeting name and schedules it for tomorrow at 3:00 PM.
+
+- **Choose which plans interrupt you.** Choose **Remind** for a meeting you need to join on time. Choose **Quiet** for a draft you want to work on at three. Both appear in time order. Only the meeting interrupts you. ReTime remembers your last choice for the next entry.
+- **Check what’s next when you finish something.** Tick off a task and glance at the next one in the translucent desktop list. Keep it on top while you work through your tasks, or tuck it into the screen edge while you focus.
+- **Your plans stay on your computer.** Time recognition, tasks, and preferences are local. You can start writing as soon as you open the app, without creating an account.
+
+<img src="assets/windows-board.png" width="340" alt="Windows list in Chinese showing two scheduled tasks and one untimed task"> <img src="assets/windows-settings.png" width="280" alt="Windows Desktop Settings in English with language, window level, screen edge and opacity controls">
 
 ## Download ReTime 1.5.2 preview
 
@@ -40,13 +36,23 @@ Upgrading in place keeps your existing tasks, draft and desktop settings.
 
 The preview Mac app uses an ad hoc signature and has not been notarized. The Windows preview installer is unsigned.
 
-## Windows list and settings
+## Try a few everyday plans
 
-In 1.5.2 the list and Desktop Settings both have rounded corners. Larger type makes task titles, times and settings easier to read.
+| Your note | Time preview |
+| --- | --- |
+| `Meet at 5` entered at 4:41 PM | Today at 5:00 PM, the next five o’clock |
+| `Meet at 5 AM` entered at 4:41 PM | Tomorrow at 5:00 AM |
+| `Remind me to stretch in 30 minutes` | 30 minutes after you save |
+| `Call Sam on Friday at noon` | Friday at 12:00 PM |
+| `Review the draft` | An untimed task |
 
-<img src="assets/windows-board.png" width="340" alt="Windows list in Chinese showing two scheduled tasks and one untimed task"> <img src="assets/windows-settings.png" width="280" alt="Windows Desktop Settings in English with language, window level, screen edge and opacity controls">
+ReTime uses your computer’s local date and time zone. Click a saved task to change its time or reminder mode. Keep ReTime running on Windows to receive alerts. On macOS, allow notifications for system alerts.
 
-## Build the bilingual version
+## Switch the interface language
+
+Open **Desktop Settings → 语言 / Language** in the top-right toolbar. Choose **English** or **简体中文**. On Mac the choice is saved immediately. On Windows, click **Save** to keep the previewed language or **Cancel** to restore the previous one. Your draft, task titles, and scheduled times carry over.
+
+## Build from source
 
 On macOS, install Xcode or its Command Line Tools. From the root of this source tree, run:
 
