@@ -6,8 +6,8 @@
     <LangVersion>7.3</LangVersion>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AssemblyName>ReTime</AssemblyName>
-    <Version>1.4.0</Version>
-    <FileVersion>1.4.0.8</FileVersion>
+    <Version>1.5.0</Version>
+    <FileVersion>1.5.0.9</FileVersion>
     <Authors>fantasea111 and Codex</Authors>
     <Company>ReTime</Company>
     <Description>ReTime 桌面提醒清单</Description>

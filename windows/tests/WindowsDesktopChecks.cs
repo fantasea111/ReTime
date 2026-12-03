@@ -33,6 +33,9 @@ namespace ReTime
         private static void CheckBoard(string directory, string picture)
         {
             var store = new ReTimeStore(directory);
+            var prefs=store.Settings;
+            prefs.Language=UiLanguage.Chinese;
+            store.SaveSettings(prefs);
             using (var form = new MainForm(store))
             {
                 form.Show();
@@ -110,6 +113,90 @@ namespace ReTime
             Console.WriteLine("PASS real WinForms board: capture, tabs, layering, compact, rail, due alert, snooze and reopen");
         }
 
+        private static void SelectLanguage(Form board, string language, bool save)
+        {
+            bool english=language==UiLanguage.English;
+            Exception failure=null;
+            board.BeginInvoke(new Action(()=>
+            {
+                var dialog=Application.OpenForms.OfType<DeskSettingsDialog>().Single();
+                try
+                {
+                    ControlOf<ComboBox>(dialog,"languageChoice").SelectedItem=english ? "English" : "简体中文";
+                    Require(dialog.Text==(english ? "Desktop settings" : "桌面设置") &&
+                        ((Button)dialog.AcceptButton).Text==(english ? "Save" : "保存") &&
+                        ControlOf<ComboBox>(dialog,"sideChoice").SelectedItem.ToString()==(english ? "Right edge" : "屏幕右侧"),
+                        "The visible settings dialog did not change language in place.");
+                    Require(ControlOf<Button>(board,"captureMode").Text==(english ? "Quiet" : "安静模式"),
+                        "The visible board did not change while settings were open.");
+                }
+                catch(Exception ex) { failure=ex; }
+                finally { (save && failure==null ? dialog.AcceptButton : dialog.CancelButton).PerformClick(); }
+            }));
+            ControlOf<Button>(board,"settingsButton").PerformClick();
+            if(failure!=null) throw failure;
+        }
+
+        private static void CheckLanguage(string directory)
+        {
+            var store=new ReTimeStore(directory);
+            var prefs=store.Settings;
+            prefs.Language=UiLanguage.Chinese;
+            prefs.QuietByDefault=true;
+            prefs.Draft="明天下午三点开会";
+            store.SaveSettings(prefs);
+            store.Add("中文 Title",DateTime.Now.AddMinutes(-1),false);
+            var previous=store.Pending.Single();
+
+            using(var board=new MainForm(store))
+            {
+                board.Show(); Pump(100);
+                var input=ControlOf<TextBox>(board,"captureInput");
+                var preview=ControlOf<Label>(board,"capturePreview");
+                var submit=ControlOf<Button>(board,"addButton");
+                Require(preview.Text.Contains("明天") && submit.Enabled, "Missing initial Chinese preview.");
+                SelectLanguage(board,UiLanguage.English,false);
+                Require(board.Text.Contains("桌面提醒") && store.Settings.Language==UiLanguage.Chinese &&
+                    preview.Text.Contains("明天"),"Cancel did not restore the previous language.");
+                SelectLanguage(board,UiLanguage.English,true);
+                Require(board.Text.Contains("Desktop reminders") && input.AccessibleName=="Task and time" &&
+                    ControlOf<ListBox>(board,"reminderList").AccessibleName=="Reminder list" &&
+                    ControlOf<Button>(board,"pendingTab").Text.StartsWith("To do") &&
+                    ControlOf<Button>(board,"alertSnooze").Text=="Snooze 10m" &&
+                    preview.Text=="Tomorrow 15:00 · No alert", "English capture preview or controls did not update.");
+                var tray=(NotifyIcon)typeof(MainForm).GetField("tray",
+                    System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(board);
+                Require(tray.Text.Contains("1 due") && tray.ContextMenuStrip.Items[0].Text=="Show reminders" &&
+                    tray.ContextMenuStrip.Items[5].Text=="Quit ReTime", "The notification area still uses the previous language.");
+                Require(input.Text==prefs.Draft && store.Pending.Single().Id==previous.Id &&
+                    store.Due(DateTime.Now).Single().Due==previous.Due,"Changing language altered draft, reminders or due status.");
+                input.Text="12月4日 开会";
+                Require(!submit.Enabled && preview.Text.Contains("Add a time"), "English parser error was not shown.");
+                input.Text="Meeting tomorrow at 3 pm";
+                Require(submit.Enabled && preview.Text=="Tomorrow 15:00 · No alert", "English time expression not previewed.");
+                SelectLanguage(board,UiLanguage.Chinese,true);
+                Require(submit.Enabled && preview.Text.Contains("明天 15:00") && input.Text=="Meeting tomorrow at 3 pm",
+                    "Chinese display did not preserve English input and its schedule.");
+                SelectLanguage(board,UiLanguage.English,true);
+                board.FoldBoard(); Pump(100);
+                var card=Application.OpenForms.OfType<DueWindow>().Single(f=>f.Visible);
+                Require(card.ReminderId==previous.Id && ControlOf<Label>(card,"dueTitle").Text=="中文 Title" &&
+                    ControlOf<Button>(card,"dueComplete").Text=="Done","The real reminder card is not localized.");
+                board.RevealBoard();
+                board.Close();
+            }
+            var reopened=new ReTimeStore(directory);
+            Require(reopened.Settings.Language==UiLanguage.English && reopened.Settings.Draft=="Meeting tomorrow at 3 pm" &&
+                reopened.Settings.QuietByDefault && reopened.Due(DateTime.Now).Single().Id==previous.Id,
+                "Saved language, draft, capture mode or alert did not survive restart.");
+            using(var board=new MainForm(reopened))
+            {
+                Require(ControlOf<Button>(board,"settingsButton").AccessibleName=="Desktop settings",
+                    "Freshly constructed board did not apply the saved language.");
+            }
+            Console.WriteLine("PASS real language switch, cancellation, cross-language previews, due card, restart");
+        }
+
         private static void CheckEditor()
         {
             var expected=DateTime.Today.AddDays(1).AddHours(15);
@@ -117,6 +204,9 @@ namespace ReTime
             {
                 editor.Show();
                 var name=ControlOf<TextBox>(editor,"reminderTitle");
+                Require(editor.Text=="Add task" && name.AccessibleName=="Task name" &&
+                    ControlOf<DateTimePicker>(editor,"reminderDate").CustomFormat.StartsWith("MM"),
+                    "The English calendar or input label did not update.");
                 name.Text="明天下午三点开会";
                 Require(editor.IsQuiet && editor.ReminderTitle=="开会" && editor.DueTime==expected,
                     "An expression typed directly into the calendar did not fill the date and time.");
@@ -145,7 +235,7 @@ namespace ReTime
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             var fixture = Path.Combine(Path.GetTempPath(), "ReTime-gui-" + Guid.NewGuid().ToString("N"));
-            try { CheckBoard(fixture, args.Length == 1 ? args[0] : null); CheckEditor(); return 0; }
+            try { CheckBoard(fixture, args.Length == 1 ? args[0] : null); CheckLanguage(Path.Combine(fixture,"languages")); CheckEditor(); return 0; }
             catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
             finally { if (Directory.Exists(fixture)) Directory.Delete(fixture, true); }
         }

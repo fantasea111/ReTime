@@ -15,9 +15,10 @@ cache_dir="${RETIME_MODULE_CACHE:-${SHISU_MODULE_CACHE:-$root/.build/module-cach
 mkdir -p "$cache_dir"
 flags=(-swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos13.0"
        -sdk "$(xcrun --sdk macosx --show-sdk-path)" -module-cache-path "$cache_dir")
-xcrun swiftc "${flags[@]}" "$root/src/ReminderStore.swift" "$root/tests/CoreChecks.swift" -o "$scratch/core"
+model_sources=("$root/src/Localization.swift" "$root/src/ReminderStore.swift")
+xcrun swiftc "${flags[@]}" "${model_sources[@]}" "$root/tests/CoreChecks.swift" -o "$scratch/core"
 "$scratch/core"
-xcrun swiftc "${flags[@]}" "$root/src/ReminderStore.swift" "$root/src/Agenda.swift" "$root/tests/AgendaChecks.swift" -o "$scratch/agenda"
+xcrun swiftc "${flags[@]}" "${model_sources[@]}" "$root/src/EnglishTime.swift" "$root/src/Agenda.swift" "$root/tests/AgendaChecks.swift" -o "$scratch/agenda"
 "$scratch/agenda"
 xcrun swiftc "${flags[@]}" -D DESKTOP_CHECKS "$root"/src/*.swift "$root/tests/DesktopChecks.swift" -o "$scratch/desktop"
 "$scratch/desktop"

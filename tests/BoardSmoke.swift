@@ -275,6 +275,7 @@ struct BoardSmoke {
         try require(Bundle.main.bundleIdentifier != "com.qishi.desktopreminders", "需要以专用测试程序运行")
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory); app.finishLaunching()
+        preferences.set(AppLanguage.chinese.rawValue, forKey: AppLanguage.preferenceKey)
         let desktop = Desktop(store: store, defaults: preferences)
         let size = NSSize(width: 396, height: 365)
         let window = NSPanel(contentRect: NSRect(origin: NSPoint(x: 55, y: 60), size: size),
@@ -319,6 +320,31 @@ struct BoardSmoke {
         try enter("明天 09:30 开会", in: host, submit: false)
         try shot("capture")
         try require(preferences.string(forKey: "draft.capture") == "明天 09:30 开会", "草稿没有写入独立偏好设置")
+        try press("qishi.settings")
+        func selectLanguage(_ language: AppLanguage) throws {
+            let group = try lookup("qishi.settings.language")
+            guard let option = descendants(group).first(where: {
+                attribute($0, kAXDescriptionAttribute) as? String == language.name
+            }), AXUIElementPerformAction(option, kAXPressAction as CFString) == .success else {
+                throw SmokeFailure("Couldn’t select \(language.name) in Desktop Settings")
+            }
+            settle()
+            try require(desktop.language == language && preferences.string(forKey: AppLanguage.preferenceKey) == language.rawValue,
+                        "Language selection was not applied and saved")
+        }
+        try selectLanguage(.english)
+        let englishDraft = try exposedText()
+        try require(englishDraft.contains("Desktop Settings") && englishDraft.contains("Tomorrow"),
+                    "Language switch did not update the open board and date preview")
+        try require(input(host)?.stringValue == "明天 09:30 开会", "Language switch changed the draft")
+        try require(englishDraft.contains("Background opacity"), "The open settings panel did not change language")
+        try press("qishi.settings.close")
+        try shot("english")
+        try press("qishi.settings")
+        try selectLanguage(.chinese)
+        try press("qishi.settings.close")
+        let chineseDraft = try exposedText()
+        try require(chineseDraft.contains("桌面设置") && chineseDraft.contains("明天"), "Switching back did not update the board")
         host = attach(); settle()
         try require(input(host)?.stringValue == "明天 09:30 开会", "重建面板未找回草稿")
         try press("qishi.capture.add")
@@ -336,6 +362,13 @@ struct BoardSmoke {
         try require(desktop.captureMode == .reminder && store.items.first?.notificationDate != nil
                     && store.items.last?.notificationDate == nil, "切换新事项模式影响已存事项")
         store.remove(quietItem.id)
+        try enter("Review the plan tomorrow at 3 pm", in: host)
+        guard let englishItem = store.items.last, englishItem.title == "Review the plan", let englishDue = englishItem.notificationDate
+        else { throw SmokeFailure("English capture did not create a reminder in the Chinese interface") }
+        try require(Calendar.current.isDateInTomorrow(englishDue) && Calendar.current.component(.hour, from: englishDue) == 15,
+                    "English capture resolved to the wrong local time")
+        store.remove(englishItem.id)
+        print("PASS live language picker, open settings, draft, persisted preference, English capture in Chinese")
         try enter("明天 15:00 整理会议纪要", in: host)
         try enter("确认下次讨论的议题", in: host)
         try require(store.items.count == 3 && store.items[1].due != nil && store.items[2].due == nil, "输入并回车保存的事项有误")

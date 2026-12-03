@@ -6,6 +6,8 @@ using System.Linq;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 
+using static ReTime.UiLanguage;
+
 namespace ReTime
 {
     [DataContract]
@@ -34,6 +36,7 @@ namespace ReTime
     [DataContract]
     internal sealed class DeskPreferences
     {
+        [DataMember] public string Language { get; set; } = UiLanguage.SystemLanguage;
         [DataMember] public string Placement { get; set; } = "top";
         [DataMember] public string Side { get; set; } = "right";
         [DataMember] public int Opacity { get; set; } = 83;
@@ -48,6 +51,7 @@ namespace ReTime
         private void SetDefaults(StreamingContext context)
         {
             // DataContractJsonSerializer does not run constructors/property initializers.
+            Language = UiLanguage.Chinese;
             Placement = "top";
             Side = "right";
             Opacity = 83;
@@ -58,6 +62,7 @@ namespace ReTime
         internal DeskPreferences Normalized()
         {
             var copy = Copy();
+            if (copy.Language != UiLanguage.English && copy.Language != UiLanguage.Chinese) copy.Language = UiLanguage.Chinese;
             if (copy.Placement != "bottom" && copy.Placement != "normal") copy.Placement = "top";
             if (copy.Side != "left") copy.Side = "right";
             copy.Opacity = Math.Max(50, Math.Min(100, copy.Opacity));
@@ -86,8 +91,10 @@ namespace ReTime
             settingsFile = Path.Combine(this.directory, "settings.json");
             taskBytes = Read(taskFile);
             settingsBytes = Read(settingsFile);
-            items = LoadItems(taskBytes);
             prefs = LoadSettings(settingsBytes);
+            if (settingsBytes == null && taskBytes != null) prefs.Language = UiLanguage.Chinese;
+            UiLanguage.Use(prefs.Language);
+            items = LoadItems(taskBytes);
         }
 
         public List<ReminderItem> Pending
@@ -223,7 +230,7 @@ namespace ReTime
 
         private static string CleanTitle(string title)
         {
-            if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException("请填写事项名称。");
+            if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException(T("请填写事项名称。", "Enter a task name."));
             return title.Trim();
         }
         private static List<ReminderItem> CopyItems(List<ReminderItem> list)
@@ -233,7 +240,7 @@ namespace ReTime
         private static ReminderItem Find(List<ReminderItem> list, Guid id)
         {
             var found = list.FirstOrDefault(i => i.Id == id);
-            if (found == null) throw new InvalidOperationException("这条事项已不存在。");
+            if (found == null) throw new InvalidOperationException(T("这条事项已不存在。", "This task no longer exists."));
             return found;
         }
 
@@ -255,7 +262,7 @@ namespace ReTime
             using (var stream = new MemoryStream(data, false))
             {
                 var result = Serializer(typeof(T)).ReadObject(stream) as T;
-                if (result == null) throw new InvalidDataException("ReTime 数据格式无效。");
+                if (result == null) throw new InvalidDataException(UiLanguage.T("ReTime 数据格式无效。", "The ReTime data format is invalid."));
                 return result;
             }
         }
@@ -266,7 +273,7 @@ namespace ReTime
             foreach (var item in result)
             {
                 if (item == null || item.Id == Guid.Empty || !seen.Add(item.Id) || string.IsNullOrWhiteSpace(item.Title))
-                    throw new InvalidDataException("ReTime 事项文件内容无效。");
+                    throw new InvalidDataException(T("ReTime 事项文件内容无效。", "The task file contains invalid data."));
                 item.ConvertTimes(false);
             }
             return result;
@@ -304,7 +311,7 @@ namespace ReTime
                         prefs = LoadSettings(current);
                         settingsBytes = current;
                     }
-                    throw new IOException("数据已在其他窗口更改，已读取最新内容。请重试。");
+                    throw new IOException(T("数据已在其他窗口更改，已读取最新内容。请重试。", "Another window changed the data. The latest data has been loaded. Please try again."));
                 }
                 string staging = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try

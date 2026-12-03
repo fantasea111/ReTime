@@ -26,6 +26,54 @@ namespace ReTime
         private static void Parser()
         {
             var now = At(2026,12,31,14,10,25);
+            Expect("Stretch 30 minutes from now", "Stretch", At(2026, 12, 31, 14, 40, 25), now);
+            Expect("Meet in two days at 3 PM", "Meet", At(2027, 1, 2, 15, 0), now);
+            Expect("Plan two days from now at noon", "Plan", At(2027, 1, 2, 12, 0), now);
+            Expect("Meeting tomorrow at 3 pm", "Meeting", At(2027, 1, 1, 15, 0), now);
+            Expect("Remind me to stretch in 30 minutes", "stretch", At(2026, 12, 31, 14, 40, 25), now);
+            Expect("Call Sam on Friday at noon", "Call Sam", At(2027, 1, 1, 12, 0), now);
+            Expect("Meeting tomorrow", "Meeting tomorrow", null, now);
+            Expect("3:30PM check the draft", "check the draft", At(2026, 12, 31, 15, 30), now);
+            Expect("At 15:00, send the email", "send the email", At(2026, 12, 31, 15, 0), now);
+            Expect("on next Monday at 12 a.m. call Lee", "call Lee", At(2027, 1, 4, 0, 0), now);
+            Expect("Call at midnight on Tue.", "Call", At(2027, 1, 5, 0, 0), now);
+            Expect("THURSDAY at 9 AM, stand-up", "stand-up", At(2027, 1, 7, 9, 0), now);
+            Expect("Today at 12 PM make lunch", "make lunch", At(2026, 12, 31, 12, 0), now);
+            Expect("tomorrow morning at 8, Breakfast", "Breakfast", At(2027, 1, 1, 8, 0), now);
+            Expect("this morning at 8, Breakfast", "Breakfast", At(2026, 12, 31, 8, 0), now);
+            Expect("Meet tonight at 7", "Meet", At(2026, 12, 31, 19, 0), now);
+            Expect("Submit on February 29th at 11:00", "Submit", At(2028, 2, 29, 11, 0), now);
+            Expect("Send draft on Jan 2, 2027 at 4 PM", "Send draft", At(2027, 1, 2, 16, 0), now);
+            Expect("Review on 2nd of January 2027 at noon", "Review", At(2027, 1, 2, 12, 0), now);
+            Expect("Review on 2027-01-04 at 15:30", "Review", At(2027, 1, 4, 15, 30), now);
+            Expect("Send the draft in an hour", "Send the draft", At(2026, 12, 31, 15, 10, 25), now);
+            Expect("In two hours and 15 minutes, call Sam", "call Sam", At(2026, 12, 31, 16, 25, 25), now);
+            Expect("Please remind me in half an hour to stretch", "stretch", At(2026, 12, 31, 14, 40, 25), now);
+            Expect("day after  tomorrow at midnight, submit", "submit", At(2027, 1, 2, 0, 0), now);
+            Expect("明天 15:00 meeting", "meeting", At(2027, 1, 1, 15, 0), now);
+            Expect("明天 at 3pm 开会", "开会", At(2027, 1, 1, 15, 0), now);
+            Expect("Friday 下午三点 check-in", "check-in", At(2027, 1, 1, 15, 0), now);
+            Expect("🗓️ Review on Friday at 4 pm", "🗓️ Review", At(2027, 1, 1, 16, 0), now);
+            Expect("Buy 3 apples", "Buy 3 apples", null, now);
+            Expect("Version 2.3pm test", "Version 2.3pm test", null, now);
+            Expect("Compare 3pmx and 2amps", "Compare 3pmx and 2amps", null, now);
+            Expect("Review Friday's notes at 3 pm", "Review Friday's notes", At(2026, 12, 31, 15, 0), now);
+            foreach (string text in new[] {
+                "Review between 2 and 4 pm",
+                "Review 3 to 5 pm",
+                "Meeting at 3 pm or 4 pm",
+                "Call on Friday or Saturday at 4 pm",
+                "Review at 13 pm",
+                "Review tomorrow at 3:75 PM",
+                "Review tomorrow at 25:00",
+                "Review at 3",
+                "Call on Feb 30 at noon",
+                "Call next week at 2pm",
+                "Test in 0 minutes",
+                "Test in 999999999999999999999999 hours",
+                "Remind me tomorrow at 4 pm",
+                "Call tomorrow in 15 mins",
+            }) Check(Agenda.Parse(text, now).Error != null, "Ambiguous or invalid time: " + text);
             Expect("15:00 开会","开会",At(2026,12,31,15,0),now);
             Expect("17:30工作","工作",At(2026,12,31,17,30),now);
             Expect("　今天 下午3点半，开会　","开会",At(2026,12,31,15,30),now);
@@ -172,9 +220,13 @@ namespace ReTime
             File.WriteAllText(Path.Combine(directory,"settings.json"),"{}");
             var store=new ReTimeStore(directory,clock);
             Check(!store.Settings.QuietByDefault && store.Due(now).Single().Id==legacyId,"Legacy data keeps reminder mode");
+            Check(store.Settings.Language==UiLanguage.Chinese,"Existing installations keep Chinese");
+            Check(UiLanguage.InitialLanguage(new System.Globalization.CultureInfo("zh-TW"))==UiLanguage.Chinese &&
+                UiLanguage.InitialLanguage(new System.Globalization.CultureInfo("en-GB"))==UiLanguage.English &&
+                new DeskPreferences().Language==UiLanguage.SystemLanguage,"Default display language follows the system");
 
             var settings=store.Settings;
-            settings.QuietByDefault=true; store.SaveSettings(settings);
+            settings.Language=UiLanguage.English; settings.QuietByDefault=true; store.SaveSettings(settings);
             DateTime planned=now.AddMinutes(-5);
             store.Add("安静事项",planned);
             store.Add("没有时间",null,false);
@@ -186,7 +238,7 @@ namespace ReTime
             Check(store.Pending.First().Due==planned && store.Pending.First().AcknowledgedFor==null,
                 "An obsolete alert action must not alter a quiet item");
             var reopened=new ReTimeStore(directory,clock);
-            Check(reopened.Settings.QuietByDefault && reopened.Pending.First().IsQuiet && reopened.Due(now).Single().Id==legacyId,
+            Check(reopened.Settings.Language==UiLanguage.English && reopened.Settings.QuietByDefault && reopened.Pending.First().IsQuiet && reopened.Due(now).Single().Id==legacyId,
                 "Restart must preserve a quiet default and individual alert eligibility");
 
             store.Edit(quiet.Id,"已改名",planned);

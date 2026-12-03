@@ -20,7 +20,7 @@ struct BoardView: View {
   @State private var settings = false
   @State private var editing: Editing?
   @State private var now = Date()
-  @State private var feedback: String?
+  @State private var feedback: [AppLanguage: String]?
   @State private var feedbackID = UUID()
   @State private var undoVersion: UInt64?
   @FocusState private var typing: Bool
@@ -41,6 +41,7 @@ struct BoardView: View {
   // With more desktop showing through, darken small type to preserve its contrast.
   private var boardText: Color { Ink.foreground(opacity: desktop.opacity, secondary: false) }
   private var secondaryText: Color { Ink.foreground(opacity: desktop.opacity, secondary: true) }
+  private var language: AppLanguage { desktop.language }
   private var capture: Capture { Agenda.parse(draft, now: now) }
 
   var body: some View {
@@ -61,7 +62,7 @@ struct BoardView: View {
               if section == .pending && tab == .done && alertItem != nil {
                 Image(systemName: "bell.fill").font(.caption2)
               }
-              Text(section.rawValue)
+              Text(language(section.rawValue))
               Text(String(section == .pending ? pending.count : completed.count))
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
             }.font(.system(size: 12, weight: selected ? .semibold : .regular))
@@ -74,15 +75,15 @@ struct BoardView: View {
           }.buttonStyle(.plain).accessibilityAddTraits(selected ? [.isSelected] : [])
             .accessibilityIdentifier(section == .pending ? "qishi.tab.pending" : "qishi.tab.done")
         }
-        HeaderDragArea().frame(maxWidth: .infinity, maxHeight: 30).help("拖动窗口，双击收起")
+        HeaderDragArea().frame(maxWidth: .infinity, maxHeight: 30).help(language("拖动窗口，双击收起"))
         ToolIcon(
           symbol: desktop.compact
             ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
-          label: desktop.compact ? "展开完整清单" : "切换为紧凑悬浮", color: secondaryText
+          label: desktop.compact ? language("展开完整清单") : language("切换为紧凑悬浮"), color: secondaryText
         ) {
           desktop.compact.toggle()
         }.accessibilityIdentifier("qishi.compact")
-        ToolIcon(symbol: "slider.horizontal.3", label: "桌面设置", color: secondaryText) {
+        ToolIcon(symbol: "slider.horizontal.3", label: language("桌面设置"), color: secondaryText) {
           settings.toggle()
         }
         .accessibilityIdentifier("qishi.settings")
@@ -90,15 +91,15 @@ struct BoardView: View {
           DeskSettings(desktop: desktop) { settings = false }
         }
         let placement = desktop.placement
-        let placementAction = placement == .bottom ? "将清单置顶" : "将清单置底"
+        let placementAction = placement == .bottom ? language("将清单置顶") : language("将清单置底")
         ToolIcon(
-          symbol: placement.symbol, label: "当前\(placement.title)，点击\(placementAction)",
+          symbol: placement.symbol, label: language.text("当前\(placement.title)，点击\(placementAction)", "\(language(placement.title)). \(placementAction)"),
           color: secondaryText, action: desktop.togglePlacement
         )
-        .accessibilityLabel("窗口层级").accessibilityValue(placement.title)
+        .accessibilityLabel(language("窗口层级")).accessibilityValue(language(placement.title))
         .accessibilityHint(placementAction).accessibilityIdentifier("qishi.placement")
         ToolIcon(
-          symbol: desktop.side == "left" ? "sidebar.left" : "sidebar.right", label: "收起到屏幕边缘",
+          symbol: desktop.side == "left" ? "sidebar.left" : "sidebar.right", label: language("收起到屏幕边缘"),
           color: secondaryText
         ) {
           desktop.fold()
@@ -110,7 +111,7 @@ struct BoardView: View {
           LazyVStack(alignment: .leading, spacing: 0) {
             let listing = visible
             if tab == .done && !listing.isEmpty {
-              Text("按完成时间").font(.system(size: 10)).foregroundStyle(secondaryText)
+              Text(language("按完成时间")).font(.system(size: 10)).foregroundStyle(secondaryText)
                 .padding(.horizontal, 18).padding(.top, 5)
             }
             ForEach(listing) { item in
@@ -142,14 +143,14 @@ struct BoardView: View {
       RoundedRectangle(cornerRadius: 20).strokeBorder(Color.white.opacity(0.52), lineWidth: 1)
         .allowsHitTesting(false)
     }
-    .environment(\.colorScheme, .light).environment(\.locale, Agenda.locale)
+    .environment(\.colorScheme, .light).environment(\.locale, language.locale)
     .onReceive(timer) { now = $0 }
     .onReceive(NotificationCenter.default.publisher(for: Notification.Name("Qishi.FocusEntry"))) {
       _ in typing = true
     }
     .popover(item: $editing) { edit in
       EditorForm(
-        item: edit.item, title: edit.title, due: edit.due, mode: edit.item?.mode ?? desktop.captureMode,
+        desktop: desktop, item: edit.item, title: edit.title, due: edit.due, mode: edit.item?.mode ?? desktop.captureMode,
         submit: { title, due, mode in
           let ok: Bool
           if let id = edit.item?.id {
@@ -173,21 +174,21 @@ struct BoardView: View {
   @ViewBuilder private var emptyList: some View {
     VStack(alignment: .leading, spacing: 9) {
       if tab == .done {
-        Text("暂无已完成事项")
+        Text(language("暂无已完成事项"))
       } else if completed.isEmpty {
         if draft.isEmpty {
-          Text("暂无待办")
+          Text(language("暂无待办"))
           Button {
-            draft = "明天 09:30 开会"
+            draft = language("明天 09:30 开会")
             typing = true
           } label: {
-            Label("试写「明天 09:30 开会」", systemImage: "pencil")
-          }.buttonStyle(.plain).font(.system(size: 12)).help("将这个例子填入输入框")
+            Label(language("试写「明天 09:30 开会」"), systemImage: "pencil")
+          }.buttonStyle(.plain).font(.system(size: 12)).help(language("将这个例子填入输入框"))
             .accessibilityIdentifier("qishi.capture.example")
         }
       } else {
-        Text("待办已清空")
-        Button("查看已完成事项") { tab = .done }
+        Text(language("待办已清空"))
+        Button(language("查看已完成事项")) { tab = .done }
           .buttonStyle(.plain).font(.system(size: 12))
       }
     }.font(.system(size: 14, weight: .medium)).foregroundStyle(secondaryText)
@@ -213,12 +214,12 @@ struct BoardView: View {
                     Image(systemName: item.mode.symbol).accessibilityHidden(true)
                   }
                   Text(leading && finished == nil && item.mode == .reminder
-                       ? Agenda.focusTime(moment, now: now) : Agenda.day(moment, now: now))
+                       ? Agenda.focusTime(moment, now: now, language: language) : Agenda.day(moment, now: now, language: language))
                 }
                 .font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.9)
                 .foregroundStyle(secondaryText)
               } else {
-                Text("未定时").font(.system(size: 11)).foregroundStyle(secondaryText)
+                Text(language("未定时")).font(.system(size: 11)).foregroundStyle(secondaryText)
               }
             }.frame(width: 68, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
@@ -228,17 +229,17 @@ struct BoardView: View {
             }
             Spacer(minLength: 0)
           }.frame(minHeight: 50).contentShape(Rectangle())
-        }.buttonStyle(.plain).help("编辑「\(item.title)」")
-          .accessibilityLabel("编辑「\(item.title)」")
+        }.buttonStyle(.plain).help(language.text("编辑「\(item.title)」", "Edit “\(item.title)”"))
+          .accessibilityLabel(language.text("编辑「\(item.title)」", "Edit “\(item.title)”"))
           .accessibilityValue(
-            moment.map { (finished != nil ? "完成时间 " : item.mode.title + " ") + Agenda.stamp($0, now: now) }
-              ?? "未定时"
+            moment.map { (finished != nil ? language("完成时间 ") : language(item.mode.title) + " ") + Agenda.stamp($0, now: now, language: language) }
+              ?? language("未定时")
           )
           .accessibilityIdentifier("qishi.row.title.\(item.id.uuidString)")
         if !dueNow {
           CheckButton(
             done: finished != nil,
-            label: finished == nil ? "完成「\(item.title)」" : "恢复「\(item.title)」"
+            label: finished == nil ? language.text("完成「\(item.title)」", "Complete “\(item.title)”") : language.text("恢复「\(item.title)」", "Restore “\(item.title)”")
           ) { toggle(item) }
           .accessibilityIdentifier("qishi.row.toggle.\(item.id.uuidString)")
         }
@@ -246,23 +247,23 @@ struct BoardView: View {
           actions(item)
         } label: {
           Image(systemName: "ellipsis").frame(width: 18, height: 28)
-        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("更多操作")
-          .accessibilityLabel("「\(item.title)」的更多操作")
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(language("更多操作"))
+          .accessibilityLabel(language.text("「\(item.title)」的更多操作", "More actions for “\(item.title)”"))
       }
       if dueNow {
         HStack(spacing: 10) {
-          Label("已到点", systemImage: "bell.fill").fontWeight(.semibold)
+          Label(language("已到点"), systemImage: "bell.fill").fontWeight(.semibold)
           Spacer(minLength: 4)
           Button {
             toggle(item)
           } label: {
-            Label("完成", systemImage: "checkmark").fontWeight(.semibold)
-          }.accessibilityLabel("完成「\(item.title)」")
+            Label(language("完成"), systemImage: "checkmark").fontWeight(.semibold)
+          }.accessibilityLabel(language.text("完成「\(item.title)」", "Complete “\(item.title)”"))
             .accessibilityIdentifier("qishi.row.toggle.\(item.id.uuidString)")
-          Button("稍后 10 分钟") { snooze(item) }
+          Button(language("稍后 10 分钟")) { snooze(item) }
             .accessibilityIdentifier("qishi.row.snooze.\(item.id.uuidString)")
           if desktop.alertID == item.id {
-            Button("知道了") { desktop.dismissAlert() }
+            Button(language("知道了")) { desktop.dismissAlert() }
               .accessibilityIdentifier("qishi.row.ack.\(item.id.uuidString)")
           }
         }.font(.system(size: 11)).buttonStyle(.plain)
@@ -273,10 +274,10 @@ struct BoardView: View {
   }
 
   @ViewBuilder private func actions(_ item: Reminder) -> some View {
-    Button("编辑事项") { edit(item) }
-    if item.completedAt == nil && item.mode == .reminder { Button("10 分钟后提醒") { snooze(item) } }
+    Button(language("编辑事项")) { edit(item) }
+    if item.completedAt == nil && item.mode == .reminder { Button(language("10 分钟后提醒")) { snooze(item) } }
     Divider()
-    Button("删除事项") {
+    Button(language("删除事项")) {
       store.remove(item.id)
       if store.errorMessage == nil { toast("已删除事项", undo: true) }
     }
@@ -288,7 +289,11 @@ struct BoardView: View {
     store.toggle(item.id)
     guard store.errorMessage == nil else { return }
     if desktop.alertID == item.id { desktop.dismissAlert() }
-    toast(item.completedAt == nil ? "已完成「\(item.title)」" : "已恢复到待办", undo: true)
+    toast(undo: true) { language in
+      item.completedAt == nil
+        ? language.text("已完成「\(item.title)」", "Completed “\(item.title)”")
+        : language("已恢复到待办")
+    }
   }
   private func snooze(_ item: Reminder) {
     store.snooze(item.id, minutes: 10)
@@ -297,16 +302,20 @@ struct BoardView: View {
       let due = saved.due
     else { return }
     if desktop.alertID == item.id { desktop.dismissAlert() }
-    toast(Agenda.stamp(due, now: Date()) + " 再提醒 · " + saved.title, undo: true)
+    let reference = Date()
+    toast(undo: true) { language in
+      let when = Agenda.stamp(due, now: reference, language: language)
+      return language.text("\(when) 再提醒 · \(saved.title)", "Snoozed until \(when) · \(saved.title)")
+    }
   }
 
   private var composer: some View {
     VStack(alignment: .leading, spacing: 8) {
       if let error = store.errorMessage {
         HStack {
-          Text(error).font(.caption)
+          Text(language(error)).font(.caption)
           Spacer()
-          ToolIcon(symbol: "xmark", label: "关闭消息", color: secondaryText) {
+          ToolIcon(symbol: "xmark", label: language("关闭消息"), color: secondaryText) {
             store.errorMessage = nil
           }
         }
@@ -316,23 +325,23 @@ struct BoardView: View {
             let parsed = capture
             Image(
               systemName: parsed.issue == nil
-                ? (parsed.due == nil ? "list.bullet" : desktop.captureMode.symbol) : "exclamationmark.circle")
+                ? (parsed.due == nil ? "list.bullet" : desktop.captureMode.symbol) : "exclamationmark.circle").accessibilityHidden(true)
             Text(
-              parsed.issue ?? parsed.due.map {
-                Agenda.stamp($0, now: now) + (desktop.captureMode == .quiet ? " · 安静记录" : " 提醒")
-              } ?? "仅记录，不设提醒"
+              parsed.issue.map { language($0) } ?? parsed.due.map {
+                Agenda.stamp($0, now: now, language: language) + (desktop.captureMode == .quiet ? language(" · 安静记录") : language(" 提醒"))
+              } ?? language("仅记录，不设提醒")
             )
             .lineLimit(parsed.issue == nil ? 1 : 2)
-          } else if let info = feedback {
+          } else if let info = feedback?[language] {
             Text(info).lineLimit(1).help(info).accessibilityLabel(info)
           }
           Spacer(minLength: 3)
-          if let message = feedback, let version = undoVersion,
+          if let message = feedback?[language], let version = undoVersion,
             version == store.revision && store.canUndo
           {
-            Button("撤销") { if store.undo(ifRevision: version) { toast("已撤销", undo: false) } }
+            Button(language("撤销")) { if store.undo(ifRevision: version) { toast("已撤销", undo: false) } }
               .buttonStyle(.plain).fontWeight(.semibold).fixedSize()
-              .help("撤销刚才的操作 · " + message)
+              .help(language("撤销刚才的操作 · ") + message)
               .accessibilityIdentifier("qishi.undo")
           }
         }.font(.system(size: 11)).foregroundStyle(secondaryText)
@@ -345,30 +354,30 @@ struct BoardView: View {
           Image(systemName: "calendar.badge.plus").font(.system(size: 15)).frame(
             width: 24, height: 34)
         }
-        .buttonStyle(.plain).foregroundStyle(secondaryText).help("选择日期和时间").accessibilityLabel(
-          "选择日期和时间")
+        .buttonStyle(.plain).foregroundStyle(secondaryText).help(language("选择日期和时间")).accessibilityLabel(
+          language("选择日期和时间"))
           .accessibilityIdentifier("qishi.capture.calendar")
         ZStack(alignment: .leading) {
           if draft.isEmpty {
-            Text("记一件事，可带时间").foregroundStyle(secondaryText)
+            Text(language("记一件事，可带时间")).foregroundStyle(secondaryText)
               .lineLimit(1).allowsHitTesting(false).accessibilityHidden(true)
           }
           TextField("", text: $draft).textFieldStyle(.plain)
             .focused($typing).onSubmit(add)
-            .accessibilityLabel("输入时间和事项").accessibilityIdentifier("qishi.capture.input")
+            .accessibilityLabel(language("输入时间和事项")).accessibilityIdentifier("qishi.capture.input")
             .onChange(of: draft) { _ in now = Date() }
         }.font(.system(size: 13))
         Button {
           desktop.captureMode = desktop.captureMode == .quiet ? .reminder : .quiet
         } label: {
           HStack(spacing: 4) {
-            Image(systemName: desktop.captureMode.symbol)
-            Text(desktop.captureMode == .quiet ? "安静" : "提醒")
+            Image(systemName: desktop.captureMode.symbol).accessibilityHidden(true)
+            Text(desktop.captureMode == .quiet ? language("安静") : language("提醒"))
           }.font(.system(size: 11)).fixedSize().frame(minHeight: 30).contentShape(Rectangle())
         }
         .buttonStyle(.plain).foregroundStyle(secondaryText)
-        .help(desktop.captureMode == .quiet ? "安静记录，到点不提醒。点击切换到提醒模式" : "识别时间后到点提醒。点击切换到安静模式")
-        .accessibilityLabel("新事项模式").accessibilityValue(desktop.captureMode.title)
+        .help(desktop.captureMode == .quiet ? language("安静记录，到点不提醒。点击切换到提醒模式") : language("识别时间后到点提醒。点击切换到安静模式"))
+        .accessibilityLabel(language("新事项模式")).accessibilityValue(language(desktop.captureMode.title))
         .accessibilityIdentifier("qishi.capture.mode")
         Button(action: add) {
           Image(systemName: "return").font(.system(size: 15, weight: .medium))
@@ -376,7 +385,7 @@ struct BoardView: View {
         }.buttonStyle(.plain).disabled(
           draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || capture.issue != nil
         )
-        .help("添加事项（回车）").accessibilityLabel("添加事项").accessibilityIdentifier("qishi.capture.add")
+        .help(language("添加事项（回车）")).accessibilityLabel(language("添加事项")).accessibilityIdentifier("qishi.capture.add")
       }.padding(.horizontal, 2).frame(height: 40)
         .overlay(alignment: .bottom) {
           Rectangle().fill(typing ? boardText : Ink.line).frame(height: typing ? 1.5 : 0.6)
@@ -391,12 +400,18 @@ struct BoardView: View {
     draft = ""
     tab = .pending
     typing = true
-    toast(value.due.map {
-      (desktop.captureMode == .quiet ? "已安静记录 · " : "已设提醒 · ") + Agenda.stamp($0, now: now)
-    } ?? "已添加事项", undo: true)
+    toast(undo: true) { language in
+      value.due.map {
+        language(desktop.captureMode == .quiet ? "已安静记录 · " : "已设提醒 · ")
+          + Agenda.stamp($0, now: now, language: language)
+      } ?? language("已添加事项")
+    }
   }
   private func toast(_ message: String, undo: Bool) {
-    feedback = message
+    toast(undo: undo) { $0(message) }
+  }
+  private func toast(undo: Bool, render: (AppLanguage) -> String) {
+    feedback = Dictionary(uniqueKeysWithValues: AppLanguage.allCases.map { ($0, render($0)) })
     undoVersion = undo ? store.revision : nil
     let id = UUID()
     feedbackID = id

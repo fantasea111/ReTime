@@ -25,6 +25,56 @@ struct AgendaChecks {
             check(capture.title == title && capture.due == due && capture.issue == nil,
                   "输入「\(text)」的预期标题或时间有差异（实际标题「\(capture.title)」）")
         }
+        expect("Stretch 30 minutes from now", "Stretch", date(2026, 12, 31, 14, 40, second: 25))
+        expect("Meet in two days at 3 PM", "Meet", date(2027, 1, 2, 15, 0))
+        expect("Plan two days from now at noon", "Plan", date(2027, 1, 2, 12, 0))
+        expect("Meeting tomorrow at 3 pm", "Meeting", date(2027, 1, 1, 15, 0))
+        expect("Remind me to stretch in 30 minutes", "stretch", date(2026, 12, 31, 14, 40, second: 25))
+        expect("Call Sam on Friday at noon", "Call Sam", date(2027, 1, 1, 12, 0))
+        expect("Meeting tomorrow", "Meeting tomorrow", nil)
+        expect("3:30PM check the draft", "check the draft", date(2026, 12, 31, 15, 30))
+        expect("At 15:00, send the email", "send the email", date(2026, 12, 31, 15, 0))
+        expect("on next Monday at 12 a.m. call Lee", "call Lee", date(2027, 1, 4, 0, 0))
+        expect("Call at midnight on Tue.", "Call", date(2027, 1, 5, 0, 0))
+        expect("THURSDAY at 9 AM, stand-up", "stand-up", date(2027, 1, 7, 9, 0))
+        expect("Today at 12 PM make lunch", "make lunch", date(2026, 12, 31, 12, 0))
+        expect("tomorrow morning at 8, Breakfast", "Breakfast", date(2027, 1, 1, 8, 0))
+        expect("this morning at 8, Breakfast", "Breakfast", date(2026, 12, 31, 8, 0))
+        expect("Meet tonight at 7", "Meet", date(2026, 12, 31, 19, 0))
+        expect("Submit on February 29th at 11:00", "Submit", date(2028, 2, 29, 11, 0))
+        expect("Send draft on Jan 2, 2027 at 4 PM", "Send draft", date(2027, 1, 2, 16, 0))
+        expect("Review on 2nd of January 2027 at noon", "Review", date(2027, 1, 2, 12, 0))
+        expect("Review on 2027-01-04 at 15:30", "Review", date(2027, 1, 4, 15, 30))
+        expect("Send the draft in an hour", "Send the draft", date(2026, 12, 31, 15, 10, second: 25))
+        expect("In two hours and 15 minutes, call Sam", "call Sam", date(2026, 12, 31, 16, 25, second: 25))
+        expect("Please remind me in half an hour to stretch", "stretch", date(2026, 12, 31, 14, 40, second: 25))
+        expect("day after  tomorrow at midnight, submit", "submit", date(2027, 1, 2, 0, 0))
+        expect("明天 15:00 meeting", "meeting", date(2027, 1, 1, 15, 0))
+        expect("明天 at 3pm 开会", "开会", date(2027, 1, 1, 15, 0))
+        expect("Friday 下午三点 check-in", "check-in", date(2027, 1, 1, 15, 0))
+        expect("🗓️ Review on Friday at 4 pm", "🗓️ Review", date(2027, 1, 1, 16, 0))
+        expect("Buy 3 apples", "Buy 3 apples", nil)
+        expect("Version 2.3pm test", "Version 2.3pm test", nil)
+        expect("Compare 3pmx and 2amps", "Compare 3pmx and 2amps", nil)
+        expect("Review Friday's notes at 3 pm", "Review Friday's notes", date(2026, 12, 31, 15, 0))
+        for text in [
+            "Review between 2 and 4 pm",
+            "Review 3 to 5 pm",
+            "Meeting at 3 pm or 4 pm",
+            "Call on Friday or Saturday at 4 pm",
+            "Review at 13 pm",
+            "Review tomorrow at 3:75 PM",
+            "Review tomorrow at 25:00",
+            "Review at 3",
+            "Call on Feb 30 at noon",
+            "Call next week at 2pm",
+            "Test in 0 minutes",
+            "Test in 999999999999999999999999 hours",
+            "Remind me tomorrow at 4 pm",
+            "Call tomorrow in 15 mins",
+        ] {
+            check(parse(text).issue != nil, "Ambiguous or invalid time: \(text)")
+        }
         expect("15:00 开会", "开会", date(2026, 12, 31, 15, 0))
         expect("17:30工作", "工作", date(2026, 12, 31, 17, 30))
         expect("　今天 下午3点半，开会　", "开会", date(2026, 12, 31, 15, 30))

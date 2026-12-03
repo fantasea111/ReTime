@@ -13,6 +13,7 @@ private final class EdgeButton: NSButton {
     override var isOpaque: Bool { false }
     var surfaceOpacity = 0.83 { didSet { if oldValue != surfaceOpacity { needsDisplay = true } } }
     var side = "right" { didSet { if oldValue != side { needsDisplay = true } } }
+    var language = AppLanguage.chinese { didSet { if oldValue != language { needsDisplay = true } } }
     var isDue = false { didSet { if oldValue != isDue { needsDisplay = true } } }
     private var hovering = false
     private var tracking: NSTrackingArea?
@@ -59,11 +60,13 @@ private final class EdgeButton: NSButton {
         }
         hands.stroke()
         if isDue {
-            for (index, glyph) in ["到", "点"].enumerated() {
+            let glyphs = language == .chinese ? ["到", "点"] : ["D", "U", "E"]
+            let step: CGFloat = language == .chinese ? 15 : 10
+            for (index, glyph) in glyphs.enumerated() {
                 let text = NSAttributedString(string: glyph, attributes: [
-                    .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: graphite
+                    .font: NSFont.systemFont(ofSize: language == .chinese ? 12 : 10, weight: .semibold), .foregroundColor: graphite
                 ])
-                text.draw(at: NSPoint(x: center - text.size().width / 2, y: bounds.midY + 1 - CGFloat(index) * 15))
+                text.draw(at: NSPoint(x: center - text.size().width / 2, y: bounds.midY + 2 - CGFloat(index) * step))
             }
         } else {
             let name = NSAttributedString(string: "ReTime", attributes: [
@@ -183,11 +186,11 @@ enum DesktopDelivery {
         return due.timeIntervalSince1970 == timestamp
     }
 
-    static func railSummary(_ item: Reminder?, now: Date) -> String {
-        guard let item else { return "没有待办" }
-        guard let due = item.due else { return "下一件 · " + item.title }
+    static func railSummary(_ item: Reminder?, now: Date, language: AppLanguage = .chinese) -> String {
+        guard let item else { return language("没有待办") }
+        guard let due = item.due else { return language("下一件 · ") + item.title }
         let prefix = item.mode == .quiet ? "安静事项 · " : (due <= now ? "已到点 · " : "下一件 · ")
-        return prefix + Agenda.stamp(due, now: now) + " · " + item.title
+        return language(prefix) + Agenda.stamp(due, now: now, language: language) + " · " + item.title
     }
 
     static func shouldCancel(inFutureBatch: Bool, requestedAt: Double?, activeDue: Date?, now: Date) -> Bool {
@@ -238,13 +241,29 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     private let defaults: UserDefaults
 
     init(store: ReminderStore? = nil, defaults: UserDefaults = .standard) {
-        self.store = store ?? ReminderStore()
+        let resolvedStore = store ?? ReminderStore()
+        self.store = resolvedStore
         self.defaults = defaults
+        let initialLanguage = AppLanguage.initial(defaults: defaults, hasItems: !resolvedStore.items.isEmpty)
+        self.language = initialLanguage
+        defaults.set(initialLanguage.rawValue, forKey: AppLanguage.preferenceKey)
         self.placement = WindowPlacement(defaults: defaults)
         self.captureMode = defaults.string(forKey: "capture.mode").flatMap(CaptureMode.init(rawValue:)) ?? .reminder
         super.init()
     }
 
+    @Published var language: AppLanguage {
+        didSet {
+            guard language != oldValue else { return }
+            defaults.set(language.rawValue, forKey: AppLanguage.preferenceKey)
+            guard let board else { return }
+            board.title = language("ReTime · 桌面提醒")
+            buildMenu()
+            refreshRail()
+            registerNotificationActions()
+            syncSoon()
+        }
+    }
     @Published var opacity: Double = 0.83 {
         didSet { defaults.set(opacity, forKey: "desk.opacity"); applyStyle() }
     }
@@ -295,9 +314,13 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = self
+        registerNotificationActions()
+    }
+
+    private func registerNotificationActions() {
         let category = UNNotificationCategory(identifier: "qishi.reminder", actions: [
-            UNNotificationAction(identifier: "qishi.done", title: "标为完成", options: []),
-            UNNotificationAction(identifier: "qishi.later", title: "10 分钟后提醒", options: [])
+            UNNotificationAction(identifier: "qishi.done", title: language("标为完成"), options: []),
+            UNNotificationAction(identifier: "qishi.later", title: language("10 分钟后提醒"), options: [])
         ], intentIdentifiers: [], options: [])
         UNUserNotificationCenter.current().setNotificationCategories([category])
     }
@@ -364,7 +387,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         let initialFrame = DesktopLayout.panel(anchoredAt: candidate, compact: compact, in: screenBounds)
         let window = BoardPanel(contentRect: initialFrame,
                                 styleMask: [.borderless, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "ReTime · 桌面提醒"
+        window.title = language("ReTime · 桌面提醒")
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = true
@@ -401,18 +424,18 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     }
 
     private func buildMenu() {
-        let entry = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let entry = status ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         entry.button?.image = ReTimeBrand.mark
-        entry.button?.setAccessibilityLabel("ReTime 提醒")
-        entry.button?.toolTip = "ReTime · 桌面提醒"
+        entry.button?.setAccessibilityLabel(language("ReTime 提醒"))
+        entry.button?.toolTip = language("ReTime · 桌面提醒")
         let menu = NSMenu()
         for (title, action, key) in [("展开提醒清单", #selector(reveal), ""), ("快速记一件", #selector(focusEntry), "n"),
                                       ("收起到屏幕边缘", #selector(fold), ""), ("将清单置顶", #selector(pinBoard), "")] {
-            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
+            let item = menu.addItem(withTitle: language(title), action: action, keyEquivalent: key)
             item.target = self
         }
         menu.addItem(.separator())
-        let quitItem = menu.addItem(withTitle: "退出 ReTime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quitItem = menu.addItem(withTitle: language("退出 ReTime"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quitItem.target = NSApp
         entry.menu = menu
         status = entry
@@ -420,29 +443,29 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         let main = NSMenu()
         let applicationItem = NSMenuItem(title: "ReTime", action: nil, keyEquivalent: "")
         let application = NSMenu(title: "ReTime")
-        application.addItem(withTitle: "隐藏 ReTime", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h").target = NSApp
+        application.addItem(withTitle: language("隐藏 ReTime"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h").target = NSApp
         application.addItem(.separator())
-        application.addItem(withTitle: "退出 ReTime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+        application.addItem(withTitle: language("退出 ReTime"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
         applicationItem.submenu = application
         main.addItem(applicationItem)
 
-        let remindersItem = NSMenuItem(title: "事项", action: nil, keyEquivalent: "")
-        let reminders = NSMenu(title: "事项")
-        reminders.addItem(withTitle: "快速记一件", action: #selector(focusEntry), keyEquivalent: "n").target = self
+        let remindersItem = NSMenuItem(title: language("事项"), action: nil, keyEquivalent: "")
+        let reminders = NSMenu(title: language("事项"))
+        reminders.addItem(withTitle: language("快速记一件"), action: #selector(focusEntry), keyEquivalent: "n").target = self
         remindersItem.submenu = reminders
         main.addItem(remindersItem)
 
-        let edit = NSMenu(title: "编辑")
+        let edit = NSMenu(title: language("编辑"))
         for (title, action, key) in [("剪切", "cut:", "x"), ("复制", "copy:", "c"), ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a")] {
-            edit.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
+            edit.addItem(withTitle: language(title), action: NSSelectorFromString(action), keyEquivalent: key)
         }
-        let editItem = NSMenuItem(title: "编辑", action: nil, keyEquivalent: "")
+        let editItem = NSMenuItem(title: language("编辑"), action: nil, keyEquivalent: "")
         editItem.submenu = edit
         main.addItem(editItem)
 
-        let windowItem = NSMenuItem(title: "窗口", action: nil, keyEquivalent: "")
-        let windowMenu = NSMenu(title: "窗口")
-        let minimize = windowMenu.addItem(withTitle: "最小化", action: #selector(NSWindow.miniaturize(_:)), keyEquivalent: "m")
+        let windowItem = NSMenuItem(title: language("窗口"), action: nil, keyEquivalent: "")
+        let windowMenu = NSMenu(title: language("窗口"))
+        let minimize = windowMenu.addItem(withTitle: language("最小化"), action: #selector(NSWindow.miniaturize(_:)), keyEquivalent: "m")
         minimize.target = board
         windowItem.submenu = windowMenu
         main.addItem(windowItem)
@@ -639,12 +662,12 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
             guard let due = item.notificationDate, store.items.contains(item) else { continue }
             let id = item.id.uuidString, key = requestPrefix + id, timestamp = due.timeIntervalSince1970
             let matches = DesktopDelivery.matchesSchedule(existing[key], item: item)
-            if matches && existing[key]?.content.title == DesktopDelivery.notificationTitle {
+            if matches && existing[key]?.content.title == language(DesktopDelivery.notificationTitle) {
                 planned[id] = timestamp
                 continue
             }
             let content = UNMutableNotificationContent()
-            content.title = DesktopDelivery.notificationTitle
+            content.title = language(DesktopDelivery.notificationTitle)
             content.body = item.title
             content.sound = .default
             content.categoryIdentifier = "qishi.reminder"
@@ -690,13 +713,14 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     private func refreshRail() {
         guard let railButton else { return }
         let focused = store.items.first { $0.id == alertID && $0.notificationDate != nil } ?? Agenda.ordered(store.items).first
-        let summary = DesktopDelivery.railSummary(focused, now: Date())
+        let summary = DesktopDelivery.railSummary(focused, now: Date(), language: language)
+        railButton.language = language
         railButton.isDue = focused?.notificationDate.map { $0 <= Date() } ?? false
-        let label = "展开 ReTime · " + summary
+        let label = language("展开 ReTime · ") + summary
         if railButton.toolTip != label {
             railButton.toolTip = label
             railButton.setAccessibilityLabel(label)
-            railButton.setAccessibilityHelp("点击展开提醒清单")
+            railButton.setAccessibilityHelp(language("点击展开提醒清单"))
         }
     }
 
@@ -785,6 +809,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
 }
 
 private struct DueToast: View {
+    private var language: AppLanguage { desktop.language }
     @ObservedObject var desktop: Desktop
     @ObservedObject var store: ReminderStore
     var body: some View {
@@ -794,31 +819,31 @@ private struct DueToast: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Image(systemName: "bell.badge").accessibilityHidden(true)
-                    Text("到点提醒").fontWeight(.semibold)
+                    Text(language.text("到点提醒", "Reminder due")).fontWeight(.semibold)
                     if let due = item.due { Text(Agenda.clock(due)).monospacedDigit() }
                     Spacer()
                     Button { desktop.dismissAlert() } label: {
                         Image(systemName: "xmark").frame(width: 22, height: 20).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel("关闭此提醒")
+                    }.buttonStyle(.plain).accessibilityLabel(language("关闭此提醒"))
                 }
                 Button { desktop.openAlertDetails(id) } label: {
                     Text(item.title).font(.system(size: 17, weight: .medium))
                         .lineLimit(2).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).foregroundStyle(graphite).help(item.title)
-                    .accessibilityLabel("打开事项「" + item.title + "」")
+                    .accessibilityLabel(language.text("打开事项「\(item.title)」", "Open “\(item.title)”"))
                 HStack(spacing: 20) {
                     Button {
                         store.toggle(id)
                         if store.items.first(where: { $0.id == id })?.completedAt != nil { desktop.dismissAlert() }
                     } label: {
-                        Label("完成", systemImage: "checkmark.circle").frame(minHeight: 23).contentShape(Rectangle())
+                        Label(language("完成"), systemImage: "checkmark.circle").frame(minHeight: 23).contentShape(Rectangle())
                     }
                     Button {
                         store.snooze(id, minutes: 10)
                         if store.items.first(where: { $0.id == id })?.due != item.due { desktop.dismissAlert() }
                     } label: {
-                        Label("10 分钟后", systemImage: "clock.arrow.circlepath").frame(minHeight: 23).contentShape(Rectangle())
+                        Label(language("10 分钟后"), systemImage: "clock.arrow.circlepath").frame(minHeight: 23).contentShape(Rectangle())
                     }
                 }.buttonStyle(.plain).fontWeight(.medium).foregroundStyle(graphite)
             }.padding(.horizontal, 13).padding(.vertical, 9)
@@ -827,7 +852,7 @@ private struct DueToast: View {
                 .background(Ink.paper.opacity(desktop.opacity))
                 .clipShape(RoundedRectangle(cornerRadius: 15))
                 .overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.52), lineWidth: 1).allowsHitTesting(false) }
-                .environment(\.colorScheme, .light)
+                .environment(\.colorScheme, .light).environment(\.locale, language.locale)
         }
     }
 }

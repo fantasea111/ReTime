@@ -9,7 +9,7 @@ SetCompressor /SOLID lzma
 !include "x64.nsh"
 
 !ifndef VERSION
-    !error "Pass -DVERSION, for example 1.3.0."
+    !error "Pass -DVERSION, for example 1.5.0."
 !endif
 !ifndef APP_EXE
     !error "Pass -DAPP_EXE with the absolute path to ReTime.exe."
@@ -24,41 +24,80 @@ Name "ReTime"
 OutFile "${SETUP_EXE}"
 InstallDir "$LOCALAPPDATA\Programs\ReTime"
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey /LANG=2052 "ProductName" "ReTime"
-VIAddVersionKey /LANG=2052 "FileDescription" "ReTime 安装程序"
-VIAddVersionKey /LANG=2052 "ProductVersion" "${VERSION}"
-VIAddVersionKey /LANG=2052 "FileVersion" "${VERSION}.0"
-VIAddVersionKey /LANG=2052 "CompanyName" "fantasea111 和 Codex"
-VIAddVersionKey /LANG=2052 "LegalCopyright" "MIT License · ReTime contributors"
+!macro ProductInfo LANG DESCRIPTION
+    VIAddVersionKey /LANG=${LANG} "ProductName" "ReTime"
+    VIAddVersionKey /LANG=${LANG} "FileDescription" "${DESCRIPTION}"
+    VIAddVersionKey /LANG=${LANG} "ProductVersion" "${VERSION}"
+    VIAddVersionKey /LANG=${LANG} "FileVersion" "${VERSION}.0"
+    VIAddVersionKey /LANG=${LANG} "CompanyName" "fantasea111 & Codex"
+    VIAddVersionKey /LANG=${LANG} "LegalCopyright" "MIT License · ReTime contributors"
+!macroend
+!insertmacro ProductInfo 1033 "ReTime Installer"
+!insertmacro ProductInfo 2052 "ReTime 安装程序"
 
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TITLE "安装 ReTime ${VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "在桌面记下时间和事项，到点接收提醒。$\r$\n$\r$\nReTime 将安装到当前用户的开始菜单。升级会保留你的事项和桌面设置。"
+!define MUI_LANGDLL_ALLLANGUAGES
+!define MUI_LANGDLL_WINDOWTITLE "ReTime"
+!define MUI_LANGDLL_INFO "Installer language / 安装语言"
+!define MUI_WELCOMEPAGE_TITLE "$(WelcomeTitle)"
+!define MUI_WELCOMEPAGE_TEXT "$(WelcomeText)"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\ReTime.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "打开 ReTime"
+!define MUI_FINISHPAGE_RUN_TEXT "$(OpenReTime)"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
+
+LangString WelcomeTitle ${LANG_ENGLISH} "Install ReTime ${VERSION}"
+LangString WelcomeTitle ${LANG_SIMPCHINESE} "安装 ReTime ${VERSION}"
+LangString WelcomeText ${LANG_ENGLISH} "Type a note in English or Chinese and choose whether to get a reminder.$\r$\n$\r$\nSetup adds ReTime to your Start menu. Upgrading preserves your notes and settings."
+LangString WelcomeText ${LANG_SIMPCHINESE} "用中文或英文记下事项，逐条选择是否提醒。$\r$\n$\r$\nReTime 将安装到当前用户的开始菜单。升级会保留你的事项和桌面设置。"
+LangString OpenReTime ${LANG_ENGLISH} "Open ReTime"
+LangString OpenReTime ${LANG_SIMPCHINESE} "打开 ReTime"
+LangString NeedWindows ${LANG_ENGLISH} "ReTime requires 64-bit Windows 10 or Windows 11."
+LangString NeedWindows ${LANG_SIMPCHINESE} "此版本适用于 64 位 Windows 10 或 Windows 11。"
+LangString NeedFramework ${LANG_ENGLISH} "Install Microsoft .NET Framework 4.8 or later, then run setup again."
+LangString NeedFramework ${LANG_SIMPCHINESE} "请先安装 Microsoft .NET Framework 4.8 或更高版本，再重新运行安装程序。"
+LangString AppBusy ${LANG_ENGLISH} "ReTime is running or being updated. Quit ReTime from the system tray or wait for the other installer, then click Retry."
+LangString AppBusy ${LANG_SIMPCHINESE} "ReTime 正在运行或更新。请从系统托盘退出 ReTime，或等其他安装窗口关闭，再点“重试”。"
+LangString InstallFailed ${LANG_ENGLISH} "Setup could not finish. Check your free disk space and write permissions, then try again."
+LangString InstallFailed ${LANG_SIMPCHINESE} "安装未完成。请检查磁盘空间及本机写入权限，然后重试。"
+LangString IntegrationFailed ${LANG_ENGLISH} "The app files were copied, but setup could not finish registering ReTime. Run setup again to repair the installation."
+LangString IntegrationFailed ${LANG_SIMPCHINESE} "应用文件已复制，但开始菜单或卸载信息未写入。请重新运行安装程序完成修复。"
+LangString UninstallFailed ${LANG_ENGLISH} "ReTime could not be removed. Quit the app and run the uninstaller again."
+LangString UninstallFailed ${LANG_SIMPCHINESE} "无法移除 ReTime。请先退出正在运行的应用，再重新卸载。"
 
 Var AppMutex
 Var Stage
 
 Function .onInit
+    IfSilent languageSelected
+    !insertmacro MUI_LANGDLL_DISPLAY
+languageSelected:
     ${IfNot} ${AtLeastWin10}
     ${OrIfNot} ${RunningX64}
-        MessageBox MB_OK|MB_ICONSTOP "此版本适用于 64 位 Windows 10 或 Windows 11。" /SD IDOK
+        MessageBox MB_OK|MB_ICONSTOP "$(NeedWindows)" /SD IDOK
         SetErrorLevel 1633
         Abort
     ${EndIf}
     SetRegView 64
     ReadRegDWORD $0 HKLM "SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" "Release"
     ${If} $0 < 528040
-        MessageBox MB_OK|MB_ICONSTOP "请先安装 Microsoft .NET Framework 4.8 或更高版本，再重新运行安装程序。" /SD IDOK
+        MessageBox MB_OK|MB_ICONSTOP "$(NeedFramework)" /SD IDOK
         SetErrorLevel 1603
         Abort
+    ${EndIf}
+FunctionEnd
+
+Function un.onInit
+    SetRegView 64
+    ReadRegStr $0 HKCU "${REG_APP}" "InstallerLanguage"
+    ${If} $0 == ${LANG_ENGLISH}
+    ${OrIf} $0 == ${LANG_SIMPCHINESE}
+        StrCpy $LANGUAGE $0
     ${EndIf}
 FunctionEnd
 
@@ -75,7 +114,7 @@ retry:
     ${EndIf}
     ${If} $1 == 183
         System::Call 'kernel32::CloseHandle(p r0)'
-        MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ReTime 正在运行或更新。请从系统托盘退出 ReTime，或等其他安装窗口关闭，再点“重试”。" /SD IDCANCEL IDRETRY retry
+        MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(AppBusy)" /SD IDCANCEL IDRETRY retry
         SetErrorLevel 1618
         Abort
     ${EndIf}
@@ -103,7 +142,7 @@ FunctionEnd
     Rename "$Stage\old\${NAME}" "$INSTDIR\${NAME}"
 !macroend
 
-Section "安装"
+Section
     SetShellVarContext current
     StrCpy $INSTDIR "$LOCALAPPDATA\Programs\ReTime"
     Call LockApp
@@ -138,7 +177,8 @@ Section "安装"
     CreateShortcut "$SMPROGRAMS\ReTime.lnk" "$INSTDIR\ReTime.exe"
     WriteRegStr HKCU "${REG_APP}" "DisplayName" "ReTime"
     WriteRegStr HKCU "${REG_APP}" "DisplayVersion" "${VERSION}"
-    WriteRegStr HKCU "${REG_APP}" "Publisher" "fantasea111 和 Codex"
+    WriteRegStr HKCU "${REG_APP}" "Publisher" "fantasea111 & Codex"
+    WriteRegStr HKCU "${REG_APP}" "InstallerLanguage" "$LANGUAGE"
     WriteRegStr HKCU "${REG_APP}" "DisplayIcon" "$INSTDIR\ReTime.exe,0"
     WriteRegStr HKCU "${REG_APP}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${REG_APP}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
@@ -163,11 +203,11 @@ restore:
     !insertmacro RestoreFile "LICENSE.txt"
     !insertmacro RestoreFile "Uninstall.exe"
 failed:
-    MessageBox MB_OK|MB_ICONSTOP "安装未完成。请检查磁盘空间及本机写入权限，然后重试。" /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(InstallFailed)" /SD IDOK
     SetErrorLevel 1603
     Abort
 integrationFailed:
-    MessageBox MB_OK|MB_ICONSTOP "应用文件已复制，但开始菜单或卸载信息未写入。请重新运行安装程序完成修复。" /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(IntegrationFailed)" /SD IDOK
     SetErrorLevel 1603
     Abort
 done:
@@ -191,7 +231,7 @@ Section "Uninstall"
     System::Call 'kernel32::CloseHandle(p $AppMutex)'
     Goto done
 uninstallFailed:
-    MessageBox MB_OK|MB_ICONSTOP "无法移除 ReTime。请先退出正在运行的应用，再重新卸载。" /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(UninstallFailed)" /SD IDOK
     SetErrorLevel 1603
     Abort
 done:

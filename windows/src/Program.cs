@@ -2,6 +2,8 @@ using System;
 using System.Threading;
 using System.Windows.Forms;
 
+using static ReTime.UiLanguage;
+
 namespace ReTime
 {
     internal static class Program
@@ -40,7 +42,7 @@ namespace ReTime
             }
             catch (Exception error)
             {
-                MessageBox.Show("ReTime 无法启动。请检查本地数据目录和写入权限。\n\n" + error.Message,
+                MessageBox.Show(T("ReTime 无法启动。请检查本地数据目录和写入权限。\n\n", "ReTime could not start. Check the local data folder and its write permissions.\n\n") + error.Message,
                     "ReTime", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }

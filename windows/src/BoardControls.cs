@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using static ReTime.UiLanguage;
 
 namespace ReTime
 {
@@ -133,11 +134,19 @@ namespace ReTime
         internal event Action<ReminderItem, Point> OnMore;
         internal ReminderList()
         {
-            Name = "reminderList"; AccessibleName = "提醒清单";
-            AccessibleDescription = "点名称编辑，点圆圈完成或恢复。选中事项后也可按回车编辑、空格完成。";
+            Name = "reminderList";
+            RefreshLanguage();
             DrawMode = DrawMode.OwnerDrawFixed; BorderStyle = BorderStyle.None;
             IntegralHeight = false; DisplayMember = "Title"; Font = Paper.Row;
             BackColor = Paper.Surface; ForeColor = Paper.Ink;
+        }
+
+        internal void RefreshLanguage()
+        {
+            AccessibleName = T("提醒清单", "Reminder list");
+            AccessibleDescription = T("点名称编辑，点圆圈完成或恢复。选中事项后也可按回车编辑、空格完成。",
+                "Click a title to edit, or its circle to complete or restore. For a selected task, press Enter to edit or Space to toggle completion.");
+            Invalidate();
         }
 
         internal void ApplyDpi() { ItemHeight = Math.Max(1, Logical(61)); }
@@ -156,20 +165,21 @@ namespace ReTime
             var stamp = Done ? r.CompletedAt : r.Due;
             if (stamp.HasValue)
             {
-                var now = DateTime.Now.Date; var day = stamp.Value.Date;
-                time = stamp.Value.ToString("HH:mm");
-                date = day == now ? "今天" : day == now.AddDays(1) ? "明天" : day == now.AddDays(-1) ? "昨天" : stamp.Value.ToString("M月d日");
-                if (!Done && !r.IsQuiet && stamp.Value <= DateTime.Now) date = "已到点";
+                var now = DateTime.Now;
+                time = stamp.Value.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+                date = UiLanguage.Day(stamp.Value, now);
+                if (!Done && !r.IsQuiet && stamp.Value <= now) date = T("已到点", "Due");
             }
-            else { time = "随时"; date = "未定时"; }
-            TextRenderer.DrawText(g,time,Paper.Time,new Rectangle(Logical(3),bounds.Top+Logical(7),Logical(71),Logical(26)),Paper.Ink,
+            else { time = T("随时", "Any time"); date = T("未定时", "No time"); }
+            int titleStart = IsEnglish ? 100 : 79;
+            TextRenderer.DrawText(g,time,Paper.Time,new Rectangle(Logical(3),bounds.Top+Logical(7),Logical(titleStart-5),Logical(26)),Paper.Ink,
                 TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter);
             if (!Done && stamp.HasValue && r.IsQuiet)
-                TextRenderer.DrawText(g,"静",Paper.Small,new Rectangle(Logical(56),bounds.Top+Logical(7),Logical(17),Logical(26)),Paper.Muted,
+                TextRenderer.DrawText(g,T("静","Quiet"),Paper.Small,new Rectangle(Logical(56),bounds.Top+Logical(7),Logical(titleStart-58),Logical(26)),Paper.Muted,
                     TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter);
-            TextRenderer.DrawText(g,date,Paper.Small,new Rectangle(Logical(3),bounds.Top+Logical(31),Logical(73),Logical(19)),Paper.Muted,
+            TextRenderer.DrawText(g,date,Paper.Small,new Rectangle(Logical(3),bounds.Top+Logical(31),Logical(titleStart-5),Logical(19)),Paper.Muted,
                 TextFormatFlags.NoPadding|TextFormatFlags.SingleLine);
-            var titleBounds = new Rectangle(Logical(79),bounds.Top+Logical(3),Math.Max(10,bounds.Width-Logical(141)),bounds.Height-Logical(8));
+            var titleBounds = new Rectangle(Logical(titleStart),bounds.Top+Logical(3),Math.Max(10,bounds.Width-Logical(titleStart+62)),bounds.Height-Logical(8));
             TextRenderer.DrawText(g,r.Title,Paper.Row,titleBounds,Done ? Paper.Muted : Paper.Ink,
                 TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.WordBreak|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
             g.SmoothingMode = SmoothingMode.AntiAlias;

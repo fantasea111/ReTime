@@ -22,7 +22,17 @@ struct DesktopChecks {
         defer { try? FileManager.default.removeItem(at: fixture) }
         func launch() -> Desktop { Desktop(store: store, defaults: defaults) }
 
+        precondition(AppLanguage.initial(defaults: defaults, hasItems: false, preferredLanguages: ["en-GB"]) == .english)
+        precondition(AppLanguage.initial(defaults: defaults, hasItems: false, preferredLanguages: ["zh-Hant-HK"]) == .chinese)
+        precondition(AppLanguage.initial(defaults: defaults, hasItems: true, preferredLanguages: ["en"]) == .chinese)
+        defaults.set("Call someone", forKey: "draft.capture")
         let capture = launch()
+        precondition(capture.language == .chinese)
+        capture.language = .english
+        precondition(launch().language == .english && defaults.string(forKey: "draft.capture") == "Call someone")
+        capture.language = .chinese
+        precondition(launch().language == .chinese)
+        print("PASS language preferences · system default, legacy migration, both directions, draft and relaunch")
         precondition(capture.captureMode == .reminder)
         precondition(store.add(title: "保留提醒", due: Date(), mode: capture.captureMode))
         capture.captureMode = .quiet
@@ -124,6 +134,12 @@ struct DesktopChecks {
         precondition(Agenda.ordered([second, quiet]).first == quiet)
         precondition(DesktopDelivery.railSummary(quiet, now: now).contains("安静事项"))
         precondition(!DesktopDelivery.railSummary(quiet, now: now).contains("已到点"))
+        precondition(DesktopDelivery.railSummary(quiet, now: now, language: .english).hasPrefix("Quiet item · Today "))
+        precondition(DesktopDelivery.railSummary(quiet, now: now, language: .english).hasSuffix("整理笔记"))
+        precondition(Agenda.focusTime(now, now: now, language: .english) == "Due now")
+        precondition(Agenda.focusTime(future, now: now, language: .english) == "In 5m")
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now)!
+        precondition(Agenda.day(tomorrow, now: now, language: .english) == "Tomorrow")
         precondition(!DesktopDelivery.currentOccurrence(quiet, timestamp: past.timeIntervalSince1970))
         precondition(DesktopDelivery.shouldCancel(inFutureBatch: false, requestedAt: past.timeIntervalSince1970,
                                                   activeDue: quiet.notificationDate, now: now))

@@ -35,6 +35,8 @@ struct EditorTiming {
 }
 
 struct EditorForm: View {
+  @ObservedObject var desktop: Desktop
+  private var language: AppLanguage { desktop.language }
   let item: Reminder?
   let submit: (String, Date?, CaptureMode) -> Bool
   let close: () -> Void
@@ -43,10 +45,11 @@ struct EditorForm: View {
   @State private var mode: CaptureMode
   @FocusState private var focus: Bool
   init(
-    item: Reminder?, title: String, due: Date?, mode: CaptureMode,
+    desktop: Desktop, item: Reminder?, title: String, due: Date?, mode: CaptureMode,
     submit: @escaping (String, Date?, CaptureMode) -> Bool,
     close: @escaping () -> Void
   ) {
+    self.desktop = desktop
     self.item = item
     self.submit = submit
     self.close = close
@@ -62,37 +65,37 @@ struct EditorForm: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       HStack {
-        Text(item == nil ? "添加事项" : "编辑事项").font(.headline)
+        Text(item == nil ? language("添加事项") : language("编辑事项")).font(.headline)
         Spacer()
-        ToolIcon(symbol: "xmark", label: "关闭编辑", action: close)
+        ToolIcon(symbol: "xmark", label: language("关闭编辑"), action: close)
       }
-      TextField("事项名称", text: Binding(get: { title }, set: {
+      TextField(language("事项名称"), text: Binding(get: { title }, set: {
         title = $0
         timing.infer(from: $0)
       }), axis: .vertical)
         .lineLimit(1...6).textFieldStyle(.roundedBorder).focused($focus)
-        .accessibilityLabel("事项名称")
+        .accessibilityLabel(language("事项名称"))
         .onSubmit(save)
-      Picker("事项模式", selection: $mode) {
-        ForEach(CaptureMode.allCases, id: \.self) { Text($0.title).tag($0) }
+      Picker(language("事项模式"), selection: $mode) {
+        ForEach(CaptureMode.allCases, id: \.self) { Text(language($0.title)).tag($0) }
       }.pickerStyle(.segmented)
-      Toggle("设置时间", isOn: Binding(get: { timing.scheduled }, set: { timing.chooseTime($0) }))
+      Toggle(language("设置时间"), isOn: Binding(get: { timing.scheduled }, set: { timing.chooseTime($0) }))
       if timing.scheduled {
-        DatePicker("日期与时间", selection: Binding(get: { timing.date }, set: {
+        DatePicker(language("日期与时间"), selection: Binding(get: { timing.date }, set: {
           timing.chooseTime(true, date: $0)
         }), displayedComponents: [.date, .hourAndMinute])
           .datePickerStyle(.compact)
-        Text(mode == .quiet ? "保留事项时间，到点不提醒" : "在所选时间提醒")
+        Text(mode == .quiet ? language("保留事项时间，到点不提醒") : language("在所选时间提醒"))
           .font(.caption).foregroundStyle(.secondary)
       }
       HStack {
         Spacer()
-        Button("取消", action: close).keyboardShortcut(.cancelAction)
-        Button("保存", action: save).keyboardShortcut(.defaultAction)
+        Button(language("取消"), action: close).keyboardShortcut(.cancelAction)
+        Button(language("保存"), action: save).keyboardShortcut(.defaultAction)
           .disabled(savedTitle.isEmpty)
       }
     }.padding(18).frame(width: 308).tint(Ink.text)
-      .environment(\.locale, Agenda.locale).onAppear { focus = true }
+      .environment(\.locale, language.locale).onAppear { focus = true }
   }
   private func save() {
     if submit(savedTitle, timing.scheduled ? timing.date : nil, mode) { close() }
@@ -102,42 +105,48 @@ struct EditorForm: View {
 struct DeskSettings: View {
   @ObservedObject var desktop: Desktop
   let close: () -> Void
+  private var language: AppLanguage { desktop.language }
   var body: some View {
     VStack(alignment: .leading, spacing: 15) {
       HStack {
-        Label("桌面设置", systemImage: "slider.horizontal.3").font(.headline)
+        Label(language("桌面设置"), systemImage: "slider.horizontal.3").font(.headline)
         Spacer()
-        ToolIcon(symbol: "xmark", label: "关闭设置", action: close)
+        ToolIcon(symbol: "xmark", label: language("关闭设置"), action: close)
+          .accessibilityIdentifier("qishi.settings.close")
       }
       Divider()
-      Toggle("紧凑悬浮", isOn: $desktop.compact).toggleStyle(.switch)
-      Picker("窗口层级", selection: $desktop.placement) {
+      Picker("语言 / Language", selection: $desktop.language) {
+        ForEach(AppLanguage.allCases, id: \.self) { Text($0.name).tag($0) }
+      }.pickerStyle(.segmented).accessibilityIdentifier("qishi.settings.language")
+      Toggle(language("紧凑悬浮"), isOn: $desktop.compact).toggleStyle(.switch)
+      Picker(language("窗口层级"), selection: $desktop.placement) {
         ForEach(WindowPlacement.allCases, id: \.self) { placement in
-          Text(placement.title).tag(placement)
+          Text(language(placement.title)).tag(placement)
         }
       }.pickerStyle(.segmented)
       VStack(alignment: .leading, spacing: 6) {
         HStack {
-          Text("背景不透明度")
+          Text(language("背景不透明度"))
           Spacer()
           Text("\(Int((desktop.opacity * 100).rounded()))%").monospacedDigit().foregroundStyle(
             .secondary)
         }
-        Slider(value: $desktop.opacity, in: 0.5...1, step: 0.01).accessibilityLabel("背景不透明度")
+        Slider(value: $desktop.opacity, in: 0.5...1, step: 0.01).accessibilityLabel(language("背景不透明度"))
       }
-      Picker("收起位置", selection: $desktop.side) {
-        Text("左侧").tag("left")
-        Text("右侧").tag("right")
+      Picker(language("收起位置"), selection: $desktop.side) {
+        Text(language("左侧")).tag("left")
+        Text(language("右侧")).tag("right")
       }.pickerStyle(.segmented)
       Divider()
       HStack {
         VStack(alignment: .leading, spacing: 4) {
-          Text("到点提醒").fontWeight(.medium)
-          Text(desktop.notificationStatus).font(.caption).foregroundStyle(.secondary)
+          Text(language("到点提醒")).fontWeight(.medium)
+          Text(language(desktop.notificationStatus)).font(.caption).foregroundStyle(.secondary)
         }
         Spacer()
-        Button("通知设置") { desktop.setReminderNotifications() }
+        Button(language("通知设置")) { desktop.setReminderNotifications() }
       }
-    }.font(.system(size: 13)).padding(18).frame(width: 288).tint(Ink.text)
+    }.font(.system(size: 13)).padding(18).frame(width: 310).tint(Ink.text)
+      .environment(\.locale, language.locale)
   }
 }

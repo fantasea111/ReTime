@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using static ReTime.UiLanguage;
 
 namespace ReTime
 {
@@ -36,7 +37,8 @@ namespace ReTime
         {
             this.store = store;
             prefs = store.Settings;
-            Name = "mainBoard"; Text = "ReTime · 桌面提醒"; AccessibleName = Text;
+            UiLanguage.Use(prefs.Language);
+            Name = "mainBoard";
             AutoScaleMode = AutoScaleMode.None; Font = Paper.Body; ForeColor = Paper.Ink;
             BackColor = Paper.Surface; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = true; KeyPreview = true; DoubleBuffered = true;
@@ -47,66 +49,61 @@ namespace ReTime
             brand.AutoSize = true; brand.TextAlign = ContentAlignment.MiddleLeft;
             brandIcon.Image = Icon.ToBitmap(); brandIcon.SizeMode = PictureBoxSizeMode.Zoom;
             AttachDrag(header); AttachDrag(brand); AttachDrag(brandIcon);
-            pending = Paper.TextButton("pendingTab","待办",(s,e)=>SwitchTab(false));
-            completed = Paper.TextButton("completedTab","已完成",(s,e)=>SwitchTab(true));
-            foldButton = new MarkButton("foldButton","收起到屏幕边缘",Mark.FoldRight,(s,e)=>FoldBoard());
-            layerButton = new MarkButton("placementButton","窗口层级",Mark.Top,(s,e)=>ChangePlacement(prefs.Placement=="bottom" ? "top" : "bottom"));
-            compactButton = new MarkButton("compactButton","紧凑模式",Mark.Compact,(s,e)=>{ prefs.Compact=!prefs.Compact; ApplyGeometry(); MarkPreferences(); });
-            settingsButton = new MarkButton("settingsButton","桌面设置",Mark.Settings,(s,e)=>OpenSettings());
-            tips.SetToolTip(settingsButton,"桌面设置"); tips.SetToolTip(foldButton,"收起到屏幕边缘");
+            pending = Paper.TextButton("pendingTab",T("待办", "To do"),(s,e)=>SwitchTab(false));
+            completed = Paper.TextButton("completedTab",T("已完成", "Done"),(s,e)=>SwitchTab(true));
+            foldButton = new MarkButton("foldButton",T("收起到屏幕边缘", "Fold to screen edge"),Mark.FoldRight,(s,e)=>FoldBoard());
+            layerButton = new MarkButton("placementButton",T("窗口层级", "Window level"),Mark.Top,(s,e)=>ChangePlacement(prefs.Placement=="bottom" ? "top" : "bottom"));
+            compactButton = new MarkButton("compactButton",T("紧凑模式", "Compact view"),Mark.Compact,(s,e)=>{ prefs.Compact=!prefs.Compact; ApplyGeometry(); MarkPreferences(); });
+            settingsButton = new MarkButton("settingsButton",T("桌面设置", "Desktop settings"),Mark.Settings,(s,e)=>OpenSettings());
             header.Controls.AddRange(new Control[]{brandIcon,brand,pending,completed,compactButton,settingsButton,layerButton,foldButton});
             header.Paint+=(s,e)=>PaintHeader(e.Graphics);
             alertBar.BackColor=Paper.Hover;
             alertTitle.Font=Paper.Body; alertTitle.AutoEllipsis=true;
             alertTitle.TextAlign=ContentAlignment.MiddleLeft; alertTitle.Cursor=Cursors.Hand;
             alertTitle.Click+=(s,e)=> { if(alert!=null) EditItem(alert); };
-            later=Paper.TextButton("alertSnooze","稍后 10 分钟",(s,e)=>{ if(alert!=null) Alter(()=>store.Snooze(alert.Id,10),"已延后 10 分钟"); });
-            dismiss=Paper.TextButton("alertDismiss","知道了",(s,e)=>{ if(alert!=null) Alter(()=>store.Acknowledge(alert.Id),"已收起提醒"); });
+            later=Paper.TextButton("alertSnooze",T("稍后 10 分钟", "Snooze 10m"),(s,e)=>{ if(alert!=null) Alter(()=>store.Snooze(alert.Id,10),T("已延后 10 分钟", "Snoozed for 10 minutes")); });
+            dismiss=Paper.TextButton("alertDismiss",T("知道了", "Dismiss"),(s,e)=>{ if(alert!=null) Alter(()=>store.Acknowledge(alert.Id),T("已收起提醒", "Reminder dismissed")); });
             later.BackColor=dismiss.BackColor=Paper.Hover;
             alertBar.Controls.AddRange(new Control[]{alertTitle,later,dismiss});
             list.OnEdit+=EditItem;
             list.OnMore+=ShowItemMenu;
-            list.OnToggle+=item=>Alter(()=>store.Toggle(item.Id),item.CompletedAt.HasValue ? "已恢复到待办" : "已完成");
+            list.OnToggle+=item=>Alter(()=>store.Toggle(item.Id),item.CompletedAt.HasValue ? T("已恢复到待办", "Moved back to To do") : T("已完成", "Done"));
             empty.Name="emptyMessage"; empty.ForeColor=Paper.Muted; empty.TextAlign=ContentAlignment.MiddleCenter;
             hint.Name="capturePreview"; hint.Font=Paper.Small; hint.ForeColor=Paper.Muted; hint.AutoEllipsis=true;
             hint.TextAlign=ContentAlignment.MiddleLeft;
-            undo=Paper.TextButton("undoButton","撤销",(s,e)=>Undo());
-            tips.SetToolTip(undo,"撤销上一次事项操作  Ctrl+Z");
-            captureMode=Paper.TextButton("captureMode","提醒模式",(s,e)=>
+            undo=Paper.TextButton("undoButton",T("撤销", "Undo"),(s,e)=>Undo());
+            captureMode=Paper.TextButton("captureMode",T("提醒模式", "Remind"),(s,e)=>
             {
                 SetCaptureMode(!prefs.QuietByDefault);
                 entry.Focus();
             });
             captureMode.Font=Paper.Small;
-            calendarButton=new MarkButton("scheduleButton","选择事项日期与时间",Mark.Calendar,(s,e)=>EditItem(null));
-            enterButton=new MarkButton("addButton","添加事项",Mark.Enter,(s,e)=>Submit());
-            tips.SetToolTip(calendarButton,"选择日期与时间"); tips.SetToolTip(enterButton,"添加事项（回车）");
-            entry.Name="captureInput"; entry.AccessibleName="时间和事项";
-            entry.AccessibleDescription="例如明天九点开会。按回车保存。";
+            calendarButton=new MarkButton("scheduleButton",T("选择事项日期与时间", "Choose task date and time"),Mark.Calendar,(s,e)=>EditItem(null));
+            enterButton=new MarkButton("addButton",T("添加事项", "Add task"),Mark.Enter,(s,e)=>Submit());
+            entry.Name="captureInput";
             entry.Font=Paper.Row; entry.BorderStyle=BorderStyle.None; entry.BackColor=Paper.Surface; entry.ForeColor=Paper.Ink;
             entry.Text=prefs.Draft ?? "";
             entry.TextChanged+=(s,e)=>{ prefs.Draft=entry.Text; feedback=""; MarkPreferences(); UpdateHint(); };
             entry.KeyDown+=(s,e)=>{ if(e.KeyCode==Keys.Enter && !entry.IsComposing && !e.Control && !e.Alt)
                 { e.SuppressKeyPress=true; Submit(); } };
-            entry.HandleCreated+=(s,e)=>SetCue(entry.Handle,0x1501,new IntPtr(1),"记一件事，例如：明天下午三点开会");
+            entry.HandleCreated+=(s,e)=>RefreshCue();
             board.Paint+=(s,e)=>{ using(var pen=new Pen(Paper.Line)) e.Graphics.DrawLine(pen,P(12),hint.Top-P(3),board.Width-P(12),hint.Top-P(3)); };
             board.Controls.AddRange(new Control[]{header,alertBar,list,empty,captureMode,hint,undo,calendarButton,entry,enterButton});
             rail=Paper.TextButton("edgeRail","ReTime",(s,e)=>RevealBoard()); rail.Font=Paper.Small;
             rail.Paint+=DrawRail;
-            rail.AccessibleName="展开 ReTime 提醒清单";
             Controls.AddRange(new Control[]{board,rail});
             dueWindow=new DueWindow(Icon);
-            dueWindow.Complete+=id=>Alter(()=>store.Toggle(id),"已完成");
-            dueWindow.Snooze+=id=>Alter(()=>store.Snooze(id,10),"已延后 10 分钟");
-            dueWindow.Dismiss+=id=>Alter(()=>store.Acknowledge(id),"已收起提醒");
+            dueWindow.Complete+=id=>Alter(()=>store.Toggle(id),T("已完成", "Done"));
+            dueWindow.Snooze+=id=>Alter(()=>store.Snooze(id,10),T("已延后 10 分钟", "Snoozed for 10 minutes"));
+            dueWindow.Dismiss+=id=>Alter(()=>store.Acknowledge(id),T("已收起提醒", "Reminder dismissed"));
             dueWindow.Open+=id=> { var item=store.Pending.FirstOrDefault(x=>x.Id==id); if(item!=null) { RevealBoard(); EditItem(item); } };
-            trayMenu.Items.Add("展开提醒清单",null,(s,e)=>RevealBoard());
-            trayMenu.Items.Add("快速记一件",null,(s,e)=>{ RevealBoard(); entry.Focus(); });
-            trayMenu.Items.Add("将清单置顶",null,(s,e)=>{ ChangePlacement("top"); RevealBoard(); });
-            trayMenu.Items.Add("收起到屏幕边缘",null,(s,e)=>FoldBoard());
+            trayMenu.Items.Add("",null,(s,e)=>RevealBoard());
+            trayMenu.Items.Add("",null,(s,e)=>{ RevealBoard(); entry.Focus(); });
+            trayMenu.Items.Add("",null,(s,e)=>{ ChangePlacement("top"); RevealBoard(); });
+            trayMenu.Items.Add("",null,(s,e)=>FoldBoard());
             trayMenu.Items.Add(new ToolStripSeparator());
-            trayMenu.Items.Add("退出 ReTime",null,(s,e)=>Close());
-            tray.Icon=Icon; tray.Text="ReTime · 桌面提醒"; tray.ContextMenuStrip=trayMenu; tray.Visible=true;
+            trayMenu.Items.Add("",null,(s,e)=>Close());
+            tray.Icon=Icon; tray.ContextMenuStrip=trayMenu; tray.Visible=true;
             tray.MouseClick+=(s,e)=>{ if(e.Button==MouseButtons.Left) RevealBoard(); };
             tray.BalloonTipClicked+=(s,e)=>
             {
@@ -118,8 +115,50 @@ namespace ReTime
             };
             saveDelay.Tick+=(s,e)=>{ saveDelay.Stop(); SavePreferences(); };
             clock.Tick+=(s,e)=>TickClock();
-            ready=true; ApplyGeometry(); UpdateList(); UpdateHint();
+            ready=true; ApplyLanguage(prefs.Language); ApplyGeometry();
             SystemEvents.DisplaySettingsChanged+=DisplayChanged;
+        }
+
+        private void RefreshCue()
+        {
+            if(entry.IsHandleCreated) SetCue(entry.Handle,0x1501,new IntPtr(1),T("记一件事，例如：明天下午三点开会", "Try: Meeting tomorrow at 3 pm"));
+        }
+
+        private void ToolLabel(Control control,string label)
+        {
+            control.AccessibleName=label;
+            tips.SetToolTip(control,label);
+        }
+
+        private void ApplyLanguage(string language)
+        {
+            UiLanguage.Use(language);
+            feedback="";
+            Text=T("ReTime · 桌面提醒","ReTime · Desktop reminders");
+            AccessibleName=Text;
+            ToolLabel(settingsButton,T("桌面设置","Desktop settings"));
+            ToolLabel(foldButton,T("收起到屏幕边缘","Fold to screen edge"));
+            ToolLabel(calendarButton,T("选择日期与时间","Choose a date and time"));
+            ToolLabel(enterButton,T("添加事项（回车）","Add task (Enter)"));
+            string dragHelp=T("拖动窗口，双击收起","Drag to move. Double-click to fold.");
+            foreach(Control control in new Control[]{header,brand,brandIcon}) tips.SetToolTip(control,dragHelp);
+
+            later.AccessibleName=later.Text=T("稍后 10 分钟","Snooze 10m");
+            dismiss.AccessibleName=dismiss.Text=T("知道了","Dismiss");
+            undo.AccessibleName=undo.Text=T("撤销","Undo");
+            tips.SetToolTip(undo,T("撤销上一次事项操作  Ctrl+Z","Undo the last task change (Ctrl+Z)"));
+            entry.AccessibleName=T("时间和事项","Task and time");
+            entry.AccessibleDescription=T("例如明天九点开会。按回车保存。","For example, meeting tomorrow at 9 am. Press Enter to save.");
+            RefreshCue();
+            list.RefreshLanguage();
+            dueWindow.RefreshLanguage();
+            trayMenu.Items[0].Text=T("展开提醒清单","Show reminders");
+            trayMenu.Items[1].Text=T("快速记一件","Quick entry");
+            trayMenu.Items[2].Text=T("将清单置顶","Keep on top");
+            trayMenu.Items[3].Text=foldButton.AccessibleName;
+            trayMenu.Items[5].Text=T("退出 ReTime","Quit ReTime");
+            RefreshTools();
+            UpdateList();
         }
 
         private int P(int value) { return (int)Math.Round(value*DeviceDpi/96.0); }
@@ -137,7 +176,8 @@ namespace ReTime
             BoundsOf(brandIcon,12,14,20,20);
             brand.Location = new Point(P(35), (header.Height - brand.Height) / 2);
             int firstTab = (int)Math.Ceiling(brand.Right * 96.0 / DeviceDpi) + 7;
-            BoundsOf(pending,firstTab,6,52,36); BoundsOf(completed,firstTab+55,6,72,36);
+            int tabWidth=Math.Min(76,Math.Max(48,(inner-132-firstTab-4)/2));
+            BoundsOf(pending,firstTab,6,tabWidth,36); BoundsOf(completed,firstTab+tabWidth+2,6,tabWidth,36);
             BoundsOf(compactButton,inner-132,8,29,32); BoundsOf(settingsButton,inner-101,8,29,32);
             BoundsOf(layerButton,inner-70,8,29,32); BoundsOf(foldButton,inner-39,8,29,32);
             bool alertVisible=alert!=null;
@@ -167,7 +207,7 @@ namespace ReTime
             var g=e.Graphics; g.Clear(Paper.Surface);
             ControlPaint.DrawBorder(g,rail.ClientRectangle,Paper.Line,ButtonBorderStyle.Solid);
             if(brandIcon.Image!=null) g.DrawImage(brandIcon.Image,new Rectangle((rail.Width-P(17))/2,P(7),P(17),P(17)));
-            string text=alert==null ? "ReTime" : "到点";
+            string text=alert==null ? "ReTime" : T("到点", "Due");
             var state=g.Save(); g.TranslateTransform(rail.Width/2f,rail.Height/2f+P(5)); g.RotateTransform(prefs.Side=="left" ? 90 : -90);
             using(var brush=new SolidBrush(Paper.Ink))
             using(var format=new StringFormat { Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center })
@@ -183,7 +223,6 @@ namespace ReTime
                 { var mouse=Cursor.Position; Location=new Point(dragStart.X+mouse.X-dragOrigin.Value.X,dragStart.Y+mouse.Y-dragOrigin.Value.Y); } };
             c.MouseUp+=(s,e)=>{ if(dragOrigin.HasValue) { dragOrigin=null; c.Capture=false; RememberPosition(); } };
             c.DoubleClick+=(s,e)=>{ dragOrigin=null; c.Capture=false; FoldBoard(); };
-            tips.SetToolTip(c,"拖动窗口，双击收起");
         }
 
         private void ApplyGeometry()
@@ -237,12 +276,12 @@ namespace ReTime
         }
         private void RefreshTools()
         {
-            string layer=prefs.Placement=="top" ? "置顶" : prefs.Placement=="bottom" ? "置底" : "普通";
-            string next=prefs.Placement=="bottom" ? "置顶" : "置底";
+            string layer=prefs.Placement=="top" ? T("置顶", "top") : prefs.Placement=="bottom" ? T("置底", "bottom") : T("普通", "normal");
+            string next=prefs.Placement=="bottom" ? T("置顶", "top") : T("置底", "bottom");
             layerButton.Mark=prefs.Placement=="top" ? Mark.Top : prefs.Placement=="bottom" ? Mark.Bottom : Mark.Normal;
-            layerButton.AccessibleName="窗口层级，当前"+layer+"，点击"+next; tips.SetToolTip(layerButton,layerButton.AccessibleName);
+            layerButton.AccessibleName=string.Format(T("窗口层级，当前{0}，点击{1}", "Window level: {0}. Switch to {1}."),layer,next); tips.SetToolTip(layerButton,layerButton.AccessibleName);
             compactButton.Mark=prefs.Compact ? Mark.Expand : Mark.Compact;
-            compactButton.AccessibleName=prefs.Compact ? "展开完整清单" : "切换为紧凑悬浮";
+            compactButton.AccessibleName=prefs.Compact ? T("展开完整清单", "Expand full list") : T("切换为紧凑悬浮", "Switch to compact view");
             tips.SetToolTip(compactButton,compactButton.AccessibleName);
             foldButton.Mark=prefs.Side=="left" ? Mark.FoldLeft : Mark.FoldRight;
             rail.Invalidate();
@@ -301,8 +340,8 @@ namespace ReTime
         private void UpdateList()
         {
             var p=store.Pending; var c=store.Completed;
-            pending.Text="待办 "+CountText(p.Count); completed.Text="已完成 "+CountText(c.Count);
-            pending.AccessibleName="待办 "+p.Count; completed.AccessibleName="已完成 "+c.Count;
+            pending.Text=T("待办", "To do")+" "+CountText(p.Count); completed.Text=T("已完成", "Done")+" "+CountText(c.Count);
+            pending.AccessibleName=pending.Text; completed.AccessibleName=completed.Text;
             list.Done=showDone;
             var current=list.SelectedItem as ReminderItem;
             int top=list.Items.Count>0 ? list.TopIndex : 0;
@@ -315,7 +354,7 @@ namespace ReTime
                 if(list.Items.Count>0) list.TopIndex=Math.Max(0,Math.Min(top,list.Items.Count-1));
             }
             finally { list.EndUpdate(); }
-            empty.Text=showDone ? "完成的事项会出现在这里" : "清单已清空";
+            empty.Text=showDone ? T("完成的事项会出现在这里", "Completed tasks appear here") : T("清单已清空", "No tasks to do");
             empty.Visible=list.Items.Count==0; list.Visible=list.Items.Count!=0;
             undo.Visible=store.CanUndo;
             header.Invalidate(); UpdateAlerts(); UpdateHint();
@@ -333,13 +372,13 @@ namespace ReTime
             if(!ready) return;
             var result=Agenda.Parse(entry.Text,DateTime.Now);
             bool hasText=!string.IsNullOrWhiteSpace(entry.Text);
-            captureMode.Text=prefs.QuietByDefault ? "安静模式" : "提醒模式";
+            captureMode.Text=prefs.QuietByDefault ? T("安静模式", "Quiet") : T("提醒模式", "Remind");
             captureMode.AccessibleName=captureMode.Text;
-            string modeHelp=prefs.QuietByDefault ? "保留事项时间，到点不提醒。点击切换为提醒模式。" : "识别事项时间，到点提醒。点击切换为安静模式。";
+            string modeHelp=prefs.QuietByDefault ? T("保留事项时间，到点不提醒。点击切换为提醒模式。", "Keep the time without an alert. Click to switch to Remind.") : T("识别事项时间，到点提醒。点击切换为安静模式。", "Alert me when due. Click to switch to Quiet.");
             captureMode.AccessibleDescription=modeHelp; tips.SetToolTip(captureMode,modeHelp);
             hint.Text=feedback.Length>0 && DateTime.Now<feedbackEnds ? feedback : !hasText ? "" :
-                !string.IsNullOrEmpty(result.Error) ? result.Error : result.Due.HasValue ?
-                Agenda.Stamp(result.Due.Value,DateTime.Now)+(prefs.QuietByDefault ? " · 不提醒" : " · 到点提醒") : "仅记录，不设提醒";
+                !string.IsNullOrEmpty(result.Error) ? UiLanguage.ParseError(result.Error) : result.Due.HasValue ?
+                UiLanguage.Stamp(result.Due.Value,DateTime.Now)+(prefs.QuietByDefault ? T(" · 不提醒", " · No alert") : T(" · 到点提醒", " · Alert")) : T("仅记录，不设提醒", "No time set");
             tips.SetToolTip(hint,hint.Text);
             enterButton.Enabled=hasText && string.IsNullOrEmpty(result.Error) && !string.IsNullOrWhiteSpace(result.Title);
         }
@@ -347,9 +386,9 @@ namespace ReTime
         {
             var r=Agenda.Parse(entry.Text,DateTime.Now);
             if(!string.IsNullOrEmpty(r.Error) || string.IsNullOrWhiteSpace(r.Title)) { UpdateHint(); return; }
-            if(Alter(()=>store.Add(r.Title,r.Due,prefs.QuietByDefault),"已添加"))
+            if(Alter(()=>store.Add(r.Title,r.Due,prefs.QuietByDefault),T("已添加", "Task added")))
             {
-                entry.Clear(); prefs.Draft=""; SavePreferences(); showDone=false; UpdateList(); Feedback("已添加"); entry.Focus();
+                entry.Clear(); prefs.Draft=""; SavePreferences(); showDone=false; UpdateList(); Feedback(T("已添加", "Task added")); entry.Focus();
             }
         }
         private void EditItem(ReminderItem item)
@@ -360,9 +399,9 @@ namespace ReTime
                 item==null,item==null ? prefs.QuietByDefault : item.IsQuiet))
             {
                 if(ShowDeskDialog(dlg)!=DialogResult.OK) return;
-                if(item!=null) Alter(()=>store.Edit(item.Id,dlg.ReminderTitle,dlg.DueTime,dlg.IsQuiet),"已保存");
-                else if(Alter(()=>store.Add(dlg.ReminderTitle,dlg.DueTime,dlg.IsQuiet),"已添加"))
-                { entry.Clear(); SetCaptureMode(dlg.IsQuiet); SavePreferences(); showDone=false; UpdateList(); Feedback("已添加"); }
+                if(item!=null) Alter(()=>store.Edit(item.Id,dlg.ReminderTitle,dlg.DueTime,dlg.IsQuiet),T("已保存", "Saved"));
+                else if(Alter(()=>store.Add(dlg.ReminderTitle,dlg.DueTime,dlg.IsQuiet),T("已添加", "Task added")))
+                { entry.Clear(); SetCaptureMode(dlg.IsQuiet); SavePreferences(); showDone=false; UpdateList(); Feedback(T("已添加", "Task added")); }
             }
         }
         private DialogResult ShowDeskDialog(Form dialog)
@@ -376,18 +415,19 @@ namespace ReTime
             if(dialogOpen) return;
             using(var dlg=new DeskSettingsDialog(prefs))
             {
-                if(ShowDeskDialog(dlg)!=DialogResult.OK) return;
+                dlg.LanguageChanged+=ApplyLanguage;
+                if(ShowDeskDialog(dlg)!=DialogResult.OK) { ApplyLanguage(prefs.Language); return; }
                 dlg.ApplyTo(prefs); temporaryFront=false; ApplyGeometry(); MarkPreferences(); SavePreferences(); UpdateAlerts();
             }
         }
         private void ShowItemMenu(ReminderItem item,Point at)
         {
             var menu=new ContextMenuStrip();
-            menu.Items.Add("编辑事项",null,(s,e)=>EditItem(item));
-            menu.Items.Add(item.CompletedAt.HasValue ? "恢复到待办" : "标为完成",null,(s,e)=>Alter(()=>store.Toggle(item.Id),"已更新"));
-            if(!item.CompletedAt.HasValue && !item.IsQuiet) menu.Items.Add("稍后 10 分钟",null,(s,e)=>Alter(()=>store.Snooze(item.Id,10),"已延后 10 分钟"));
+            menu.Items.Add(T("编辑事项", "Edit task"),null,(s,e)=>EditItem(item));
+            menu.Items.Add(item.CompletedAt.HasValue ? T("恢复到待办", "Move back to To do") : T("标为完成", "Mark done"),null,(s,e)=>Alter(()=>store.Toggle(item.Id),T("已更新", "Updated")));
+            if(!item.CompletedAt.HasValue && !item.IsQuiet) menu.Items.Add(T("稍后 10 分钟", "Snooze 10m"),null,(s,e)=>Alter(()=>store.Snooze(item.Id,10),T("已延后 10 分钟", "Snoozed for 10 minutes")));
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("删除事项",null,(s,e)=>Alter(()=>store.Remove(item.Id),"已删除，可撤销"));
+            menu.Items.Add(T("删除事项", "Delete task"),null,(s,e)=>Alter(()=>store.Remove(item.Id),T("已删除，可撤销", "Task deleted. Undo available.")));
             menu.Closed+=(s,e)=>BeginInvoke(new Action(menu.Dispose));
             menu.Show(list,at);
         }
@@ -396,18 +436,18 @@ namespace ReTime
             try { action(); UpdateList(); Feedback(message); return true; }
             catch(Exception ex) { ShowError(ex); return false; }
         }
-        private void Undo() { if(store.CanUndo) Alter(()=>store.Undo(),"已撤销"); }
+        private void Undo() { if(store.CanUndo) Alter(()=>store.Undo(),T("已撤销", "Undone")); }
         private void Feedback(string value) { feedback=value; feedbackEnds=DateTime.Now.AddSeconds(4); UpdateHint(); }
         private void ShowError(Exception ex)
         {
-            MessageBox.Show(this,"无法保存这次更改。\r\n"+ex.Message,"ReTime",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            MessageBox.Show(this,T("无法保存这次更改。\r\n", "Could not save this change.\r\n")+ex.Message,"ReTime",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
         private void MarkPreferences() { if(!ready) return; prefsDirty=true; saveDelay.Stop(); saveDelay.Start(); }
         private bool SavePreferences()
         {
             if(!prefsDirty) return true;
             try { store.SaveSettings(prefs); prefsDirty=false; return true; }
-            catch(Exception ex) { Feedback("偏好设置保存失败"); tips.SetToolTip(hint,ex.Message); return false; }
+            catch(Exception ex) { Feedback(T("偏好设置保存失败", "Could not save settings")); tips.SetToolTip(hint,ex.Message); return false; }
         }
         private void TickClock()
         {
@@ -426,14 +466,14 @@ namespace ReTime
             if(alert==null)
             {
                 lastAlert=null; dueWindow.Hide(); rail.Invalidate();
-                rail.AccessibleName="展开 ReTime 提醒清单";
-                if(tray.Text!="ReTime · 桌面提醒") tray.Text="ReTime · 桌面提醒"; return;
+                rail.AccessibleName=T("展开 ReTime 提醒清单", "Show ReTime reminders");
+                if(tray.Text!=T("ReTime · 桌面提醒", "ReTime · Desktop reminders")) tray.Text=T("ReTime · 桌面提醒", "ReTime · Desktop reminders"); return;
             }
             string currentKey=alert.Id.ToString("N")+"@"+alert.Due.Value.Ticks;
-            string heading="到点 · "+alert.Title;
+            string heading=T("到点 · ", "Due · ")+alert.Title;
             alertTitle.Text=heading; tips.SetToolTip(alertTitle,heading);
-            tray.Text="ReTime · "+due.Count+" 项到点";
-            rail.AccessibleName="展开 ReTime，"+due.Count+" 项到点";
+            tray.Text=string.Format(T("ReTime · {0} 项到点", "ReTime · {0} due"),due.Count);
+            rail.AccessibleName=string.Format(T("展开 ReTime，{0} 项到点", "Open ReTime, {0} due"),due.Count);
             if(!Visible) return;
             if(lastAlert!=currentKey)
             {
@@ -442,7 +482,7 @@ namespace ReTime
                 {
                     string body=alert.Title.Length>200 ? alert.Title.Substring(0,200) : alert.Title;
                     balloonItem=alert.Id;
-                    tray.ShowBalloonTip(8000,"ReTime · 到点提醒",body,ToolTipIcon.Info);
+                    tray.ShowBalloonTip(8000,T("ReTime · 到点提醒", "ReTime · Reminder"),body,ToolTipIcon.Info);
                 }
             }
             bool covered=prefs.Folded || ShouldStayBottom || WindowState==FormWindowState.Minimized || (!ContainsFocus && !TopMost);
@@ -455,7 +495,7 @@ namespace ReTime
             if(data==(Keys.Control|Keys.N)) { RevealBoard(); entry.Focus(); return true; }
             if(data==(Keys.Control|Keys.Z) && !(entry.Focused && entry.CanUndo)) { Undo(); return true; }
             if(data==Keys.Delete && list.Focused && list.SelectedItem is ReminderItem)
-            { var r=(ReminderItem)list.SelectedItem; Alter(()=>store.Remove(r.Id),"已删除，可撤销"); return true; }
+            { var r=(ReminderItem)list.SelectedItem; Alter(()=>store.Remove(r.Id),T("已删除，可撤销", "Task deleted. Undo available.")); return true; }
             if((data==Keys.Apps || data==(Keys.Shift|Keys.F10)) && list.Focused && list.SelectedIndex>=0)
             { var rect=list.GetItemRectangle(list.SelectedIndex); ShowItemMenu((ReminderItem)list.SelectedItem,new Point(rect.Right/2,rect.Top+rect.Height/2)); return true; }
             return base.ProcessCmdKey(ref msg,data);
@@ -466,7 +506,7 @@ namespace ReTime
             if(ready)
             {
                 SavePreferences();
-                if(prefsDirty && e.CloseReason==CloseReason.UserClosing && MessageBox.Show(this,"偏好和输入草稿未能保存。仍要退出吗？","ReTime",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)
+                if(prefsDirty && e.CloseReason==CloseReason.UserClosing && MessageBox.Show(this,T("偏好和输入草稿未能保存。仍要退出吗？", "Your settings and draft could not be saved. Quit anyway?"),"ReTime",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)
                     e.Cancel=true;
             }
             base.OnFormClosing(e);

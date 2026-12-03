@@ -1,5 +1,7 @@
 # ReTime
 
+简体中文 · [English](README.en.md)
+
 <a href="assets/icon.svg"><img src="assets/icon.png" width="80" height="80" alt="ReTime 白底黑色水波与指针图标"></a>
 
 **ReTime 能从一句话里识别时间，每条事项都可选「提醒」或「安静」，下次记事时会沿用上次的选择。**
@@ -9,6 +11,12 @@
 ReTime 适用于 Windows 和 macOS。半透明小窗可以常驻桌面，也可以收进屏幕边缘。做完一件，勾掉它，下一件就会排到前面。
 
 **作者**　[fantasea111](https://github.com/fantasea111)（产品设计、使用体验反馈与图标定稿）和 Codex（开发与测试）
+
+## 1.5.0 试用版 · 中英文界面与记事
+
+点小窗右上角的 **桌面设置**，在 **语言 / Language** 中选择 **English** 或 **简体中文**。Mac 会立即记住选择。Windows 会先显示所选语言，点 **保存 / Save** 后记住选择，点 **取消 / Cancel** 可切回。已有事项的标题、时间和正在输入的草稿都会保留。
+
+界面选哪种语言，都可以输入中文或英文。输入 `Meeting tomorrow at 3 pm` 会选中明天 15:00；输入 `Remind me to stretch in 30 minutes` 会按保存时刻往后推 30 分钟。回车前仍可看时间预览、切换提醒或安静模式。下方公开下载对应 1.4.0；双语功能随此分支的 1.5.0 构建提供。
 
 ## 下载 ReTime 1.4.0 预览版
 

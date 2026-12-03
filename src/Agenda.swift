@@ -12,43 +12,53 @@ enum Agenda {
     let c = Calendar.current.dateComponents([.hour, .minute], from: date)
     return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
   }
-  static func day(_ date: Date, now: Date) -> String {
+  static func day(_ date: Date, now: Date, language: AppLanguage = .chinese) -> String {
     let cal = Calendar.current
     let days = cal.dateComponents(
       [.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: date)
     ).day
     switch days {
-    case -1: return "昨天"
-    case 0: return "今天"
-    case 1: return "明天"
-    case 2: return "后天"
+    case -1: return language.text("昨天", "Yesterday")
+    case 0: return language.text("今天", "Today")
+    case 1: return language.text("明天", "Tomorrow")
+    case 2: return language.text("后天", "In 2 days")
     default:
       let fmt = DateFormatter()
-      fmt.locale = locale
-      fmt.dateFormat =
-        cal.component(.year, from: date) == cal.component(.year, from: now) ? "M月d日" : "yyyy年M月d日"
+      fmt.locale = language.locale
+      let sameYear = cal.component(.year, from: date) == cal.component(.year, from: now)
+      if language == .chinese {
+        fmt.dateFormat = sameYear ? "M月d日" : "yyyy年M月d日"
+      } else {
+        fmt.setLocalizedDateFormatFromTemplate(sameYear ? "MMMd" : "yMMMd")
+      }
       return fmt.string(from: date)
     }
   }
-  static func focusTime(_ due: Date, now: Date) -> String {
-    guard Calendar.current.isDate(due, inSameDayAs: now) else { return day(due, now: now) }
+  static func focusTime(_ due: Date, now: Date, language: AppLanguage = .chinese) -> String {
+    guard Calendar.current.isDate(due, inSameDayAs: now) else { return day(due, now: now, language: language) }
     let delta = due.timeIntervalSince(now)
-    if delta <= 0 && delta > -60 { return "现在到点" }
+    if delta <= 0 && delta > -60 { return language.text("现在到点", "Due now") }
     let minutes = Int(delta > 0 ? ceil(delta / 60) : floor(-delta / 60))
     let hours = minutes / 60
     let rest = minutes % 60
+    if language == .english {
+      let distance = hours > 0 ? "\(hours)h" + (rest > 0 ? " \(rest)m" : "") : "\(minutes)m"
+      return delta > 0 ? "In \(distance)" : "\(distance) ago"
+    }
     let distance = hours > 0 ? "\(hours)小时" + (rest > 0 ? "\(rest)分" : "") : "\(minutes)分钟"
     return (delta > 0 ? "还有 " : "已过 ") + distance
   }
-  static func stamp(_ date: Date, now: Date) -> String { day(date, now: now) + " " + clock(date) }
+  static func stamp(_ date: Date, now: Date, language: AppLanguage = .chinese) -> String {
+    day(date, now: now, language: language) + " " + clock(date)
+  }
   private static let number = "[0-9０-９零〇一二两三四五六七八九十]+"
-  private static let datePattern = try! NSRegularExpression(pattern:
+  private static let datePattern = try! NSRegularExpression(pattern: EnglishTime.date + "|" +
     #"(?:(?:(?<year>[0-9０-９]{4})年)?(?<month>[0-9０-９]{1,2})月(?<day>[0-9０-９]{1,2})[日号]|(?<![0-9０-９./-])(?:(?<isoYear>[0-9０-９]{4})/)?(?<isoMonth>[0-9０-９]{1,2})/(?<isoDay>[0-9０-９]{1,2})(?![0-9０-９/])|(?<![0-9０-９-])(?<longYear>[0-9０-９]{4})-(?<longMonth>[0-9０-９]{1,2})-(?<longDay>[0-9０-９]{1,2})(?![0-9０-９-])|(?<week>(?:本|这|下)?(?:周|星期|礼拜))(?<weekday>[一二三四五六日天])|(?<word>大后天|后天|明天|明早|明晚|今天|今日|今早|今晚))"#)
-  private static let periodPattern = try! NSRegularExpression(pattern: "凌晨|早上|上午|中午|下午(?!茶)|傍晚|晚上")
-  private static let timePattern = try! NSRegularExpression(pattern:
+  private static let periodPattern = try! NSRegularExpression(pattern: EnglishTime.period + "|凌晨|早上|上午|中午|下午(?!茶)|傍晚|晚上")
+  private static let timePattern = try! NSRegularExpression(pattern: EnglishTime.clock + "|" +
     #"(?<![a-zA-Z0-9０-９.．])(?:(?:(?<halfHour>半个?小时)|(?<hours>\#(number))个?(?:半小时|小时)(?:(?<andHalf>半)|(?<extra>\#(number))分钟?)?|(?<minutes>\#(number))分钟?)(?:之|以)?后|(?<hour>\#(number))\s*(?:[:：](?<minute>\#(number))?|[点點时時](?:(?<half>半)|(?<quarter>[一三])刻|(?<spoken>[0-9０-９]+|[零〇一二两三四五六七八九十]+(?=分))分?)?(?:钟|整)?))"#)
-  private static let vagueDay = try! NSRegularExpression(pattern: "下周末|本周末|这周末|周末|月底|月末|月初|年底|年末|明年|下个月|[上下]周(?![一二三四五六日天])")
-  private static let shortRange = try! NSRegularExpression(pattern:
+  private static let vagueDay = try! NSRegularExpression(pattern: EnglishTime.vagueDate + "|下周末|本周末|这周末|周末|月底|月末|月初|年底|年末|明年|下个月|[上下]周(?![一二三四五六日天])")
+  private static let shortRange = try! NSRegularExpression(pattern: EnglishTime.shortRange + "|" +
     #"\#(number)\s*[-–—~～至到]\s*(?:凌晨|早上|上午|中午|下午|傍晚|晚上)?\#(number)\s*(?:[:：点點时時]|分钟|小时)"#)
   private static let edge = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "，,。；;"))
   private static let ambiguous = "有多个可能的时间，请保留一个，或点日历选择"
@@ -83,7 +93,7 @@ enum Agenda {
     for span in ranges.sorted(by: { $0.location < $1.location }) {
       let before = text.substring(with: NSRange(location: offset, length: span.location - offset))
       title = join(title, before)
-      title = title.replacingOccurrences(of: #"(?:安排在|定于|定在|改到|提醒我|(?<!现)在)\s*$"#,
+      title = title.replacingOccurrences(of: #"(?:安排在|定于|定在|改到|提醒我|(?<!现)在|(?i:\b(?:at|on)))\s*$"#,
                                          with: "", options: .regularExpression)
       offset = NSMaxRange(span)
     }
@@ -92,6 +102,8 @@ enum Agenda {
     title = join(title, suffix).trimmingCharacters(in: edge)
     title = title.replacingOccurrences(of: #"^(?:请)?提醒我\s*"#, with: "", options: .regularExpression)
     title = title.trimmingCharacters(in: edge)
+    title = title.replacingOccurrences(of: #"(?i)^(?:please\s+)?remind\s+me\b(?:\s+to\b)?[\s,]*"#,
+                                      with: "", options: .regularExpression)
     return title == "请" ? "" : title
   }
 
@@ -108,7 +120,7 @@ enum Agenda {
       return text.substring(with: r)
     }
     func error(_ reason: String) -> Capture { Capture(title: original, issue: reason) }
-    let durations = matches(timePattern).filter { text.substring(with: $0.range).hasSuffix("后") }
+    let durations = matches(timePattern).filter { text.substring(with: $0.range).hasSuffix("后") || !part($0, "enRelative").isEmpty }
     let days = matches(datePattern).filter { day in
       !durations.contains { NSIntersectionRange(day.range, $0.range).length > 0 }
     }
@@ -129,7 +141,10 @@ enum Agenda {
       return !(token == "一点" && before.last.map { "写大小慢快多少好买加改差花有做吃喝留拿带存学想用".contains($0) } == true)
     }
     guard let clock = clocks.first else {
-      if let day = days.first, day.range.location == 0 && part(day, "word").isEmpty {
+      if let day = days.first, day.range.location == 0 && part(day, "word").isEmpty
+        && part(day, "enDay").isEmpty && part(day, "enWeekday").isEmpty
+        && part(day, "daysAhead").isEmpty && part(day, "fromDays").isEmpty
+        && part(day, "enDayOfMonth").isEmpty && part(day, "dayFirst").isEmpty {
         return error("请在日期后补上时间，或点日历选择")
       }
       return plain
@@ -139,7 +154,11 @@ enum Agenda {
     }
     guard matches(vagueDay, in: masked as String).isEmpty else { return error("日期不够明确，请点日历选择具体日期") }
     let day = days.first
-    let periodText = periods.first.map { text.substring(with: $0.range) } ?? ""
+    let partOfDay = part(periods.first, "qualifiedPeriod") + part(periods.first, "adjacentPeriod")
+    let thisPeriod = !part(periods.first, "thisPeriod").isEmpty
+    if thisPeriod && day != nil { return error(ambiguous) }
+    let periodText = ["morning":"上午", "afternoon":"下午", "evening":"晚上"][partOfDay.lowercased()]
+      ?? periods.first.map { text.substring(with: $0.range) } ?? ""
     let word = part(day, "word")
     let ranges = days.map(\.range) + periods.map(\.range) + [clock.range]
     let title = itemTitle(text, ranges: ranges)
@@ -147,41 +166,59 @@ enum Agenda {
       Capture(title: title, due: due, issue: title.isEmpty ? "还差事项名称，例如「开会」" : nil)
     }
     let time = text.substring(with: clock.range)
-    if time.hasSuffix("后") {
+    let enRelative = !part(clock, "enRelative").isEmpty
+    if time.hasSuffix("后") || enRelative {
       guard day == nil && periods.isEmpty else { return error(ambiguous) }
       var minutes = 0
-      for (name, multiplier) in [("hours", 60), ("extra", 1), ("minutes", 1)] {
+      let fromUnit = part(clock, "fromUnit").lowercased()
+      for (name, multiplier) in [("hours", 60), ("extra", 1), ("minutes", 1), ("enHours", 60), ("enExtra", 1), ("enMinutes", 1), ("fromCount", fromUnit.hasPrefix("h") ? 60 : 1)] {
         let token = part(clock, name)
         if token.isEmpty { continue }
-        guard let n = integer(token), n <= (Int(Int32.max) - minutes) / multiplier else { return error("时长超出了支持范围，请另选时间") }
+        guard let n = enRelative ? EnglishTime.quantity(token) : integer(token), n <= (Int(Int32.max) - minutes) / multiplier else { return error("时长超出了支持范围，请另选时间") }
         minutes += n * multiplier
       }
-      if time.contains("半") { minutes += 30 }
+      if time.contains("半") || !part(clock, "enHalf").isEmpty { minutes += 30 }
       guard minutes > 0 else { return error("请输入大于零的时长") }
       let due = now.addingTimeInterval(Double(minutes) * 60)
       guard calendar.component(.year, from: due) <= 9999 else { return error("时长超出了支持范围，请另选时间") }
       return result(due)
     }
     if time.hasSuffix(":") || time.hasSuffix("：") { return error("请补全时间，例如 09:30 开会") }
-    var hour = integer(part(clock, "hour")) ?? 99
-    let minuteText = part(clock, "minute") + part(clock, "spoken")
+    let fixed = part(clock, "fixed").lowercased()
+    let meridiem = part(clock, "meridiem").lowercased().first
+    let rawHour = part(clock, "hour") + part(clock, "enHour") + part(clock, "atHour")
+    var hour = fixed == "noon" ? 12 : fixed == "midnight" ? 0 : integer(rawHour) ?? 99
+    let minuteText = part(clock, "minute") + part(clock, "spoken") + part(clock, "enMinute") + part(clock, "atMinute")
     var minute = minuteText.isEmpty ? 0 : integer(minuteText) ?? 99
     if !part(clock, "half").isEmpty { minute = 30 }
     if let quarter = integer(part(clock, "quarter")) { minute = quarter * 15 }
-    let implied = ["明早": "早上", "今早": "早上", "明晚": "晚上", "今晚": "晚上"][word] ?? ""
+    let englishDay = part(day, "enDay").lowercased()
+    let implied = englishDay == "tonight" ? "晚上" : ["明早": "早上", "今早": "早上", "明晚": "晚上", "今晚": "晚上"][word] ?? ""
     guard implied.isEmpty || periodText.isEmpty else { return error(ambiguous) }
     let period = periodText.isEmpty ? implied : periodText
-    guard hour <= 23, minute < 60, period.isEmpty || hour <= 12 else { return error("请检查时间，可写成 14:30 开会") }
-    if ["下午", "晚上", "傍晚"].contains(period) && hour < 12 { hour += 12 }
-    if period == "中午" && (1...10).contains(hour) { hour += 12 }
-    if ["凌晨", "上午", "早上"].contains(period) && hour == 12 { hour = 0 }
-
+    let invalidTime = "请检查时间，可写成 14:30 开会"
+    guard hour <= 23, minute < 60, period.isEmpty || hour <= 12 else { return error(invalidTime) }
+    if !part(clock, "atHour").isEmpty && !time.contains(":") && period.isEmpty && (1...12).contains(hour) {
+      return error("请补全时间，例如 09:30 开会")
+    }
+    if let meridiem {
+      guard (1...12).contains(hour) else { return error(invalidTime) }
+      if !period.isEmpty && (["下午","傍晚","晚上"].contains(period) ? meridiem != "p" :
+        period == "中午" ? false : meridiem != "a") { return error(ambiguous) }
+      hour = hour % 12 + (meridiem == "p" ? 12 : 0)
+    } else if fixed.isEmpty {
+      if ["下午", "晚上", "傍晚"].contains(period) && hour < 12 { hour += 12 }
+      if period == "中午" && (1...10).contains(hour) { hour += 12 }
+      if ["凌晨", "上午", "早上"].contains(period) && hour == 12 { hour = 0 }
+    }
     let today = calendar.startOfDay(for: now)
     var base = today
     var bareWeekday = false
     func dateNumber(_ names: String...) -> Int? { names.lazy.compactMap { integer(part(day, $0)) }.first }
-    if let month = dateNumber("month","isoMonth","longMonth"), let d = dateNumber("day","isoDay","longDay") {
-      let explicit = dateNumber("year","isoYear","longYear")
+    let monthName = part(day, "enMonth") + part(day, "monthLast")
+    if let month = EnglishTime.monthNumber(monthName) ?? dateNumber("month","isoMonth","longMonth"),
+      let d = dateNumber("day","isoDay","longDay","enDayOfMonth","dayFirst") {
+      let explicit = dateNumber("year","isoYear","longYear","enYear")
       let year = explicit ?? calendar.component(.year, from: today)
       let last = explicit == nil ? year + 8 : year
       guard let date = (year...last).compactMap({ y -> Date? in
@@ -191,20 +228,34 @@ enum Agenda {
         return candidate
       }).first else { return error("请检查月、日，或点日历选日期") }
       base = date
-    } else if let w = part(day, "weekday").first {
-      let weekday = Array("一二三四五六日").firstIndex(of: w) ?? 6
-      let week = part(day, "week")
-      bareWeekday = ["周","星期","礼拜"].contains(week)
+    } else if !part(day, "weekday").isEmpty || !part(day, "enWeekday").isEmpty {
+      let weekday = EnglishTime.weekdayIndex(part(day, "enWeekday"))
+        ?? part(day, "weekday").first.flatMap { Array("一二三四五六日").firstIndex(of: $0) } ?? 6
+      let week = part(day, "week") + part(day, "enWeek").lowercased()
+      bareWeekday = ["","周","星期","礼拜"].contains(week)
       var offset = weekday - (calendar.component(.weekday, from: today) + 5) % 7
-      if week.hasPrefix("下") || (bareWeekday && offset < 0) { offset += 7 }
+      if week.hasPrefix("下") || week == "next" || (bareWeekday && offset < 0) { offset += 7 }
+      if week == "last" { offset -= 7 }
       base = calendar.date(byAdding: .day, value: offset, to: today) ?? today
-    } else if !word.isEmpty {
-      let offset = word == "大后天" ? 3 : word == "后天" ? 2 : word.hasPrefix("明") ? 1 : 0
+    } else if !part(day, "daysAhead").isEmpty || !part(day, "fromDays").isEmpty {
+      let count = part(day, "daysAhead") + part(day, "fromDays")
+      guard let offset = EnglishTime.quantity(count), offset <= 3_652_058,
+        let candidate = calendar.date(byAdding: .day, value: offset, to: today),
+        calendar.component(.year, from: candidate) <= 9999 else { return error("日期超出了支持范围，请另选日期") }
+      base = candidate
+    } else if !word.isEmpty || !englishDay.isEmpty {
+      let offset: Int
+      switch englishDay {
+      case "yesterday": offset = -1
+      case "tomorrow": offset = 1
+      case let day where day.contains("after"): offset = 2
+      default: offset = word == "大后天" ? 3 : word == "后天" ? 2 : word.hasPrefix("明") ? 1 : 0
+      }
       base = calendar.date(byAdding: .day, value: offset, to: today) ?? today
     }
     // Decide rollover before constructing the final local time, including DST transition days.
     let currentMinute = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
-    if base == today, hour * 60 + minute < currentMinute, day == nil || bareWeekday {
+    if base == today, hour * 60 + minute < currentMinute, (day == nil && !thisPeriod) || bareWeekday {
       base = calendar.date(byAdding: .day, value: bareWeekday ? 7 : 1, to: base) ?? base
     }
     guard let due = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: base),
