@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using static ReTime.UiLanguage;
 
@@ -11,8 +12,9 @@ namespace ReTime
         protected const int Inset = 22;
         protected const int ContentWidth = DialogWidth - Inset * 2;
         private readonly Panel body;
+        protected readonly Panel Surface;
 
-        protected DeskDialog(string caption, int contentHeight)
+        protected DeskDialog(string caption, int contentHeight, bool rounded = false)
         {
             SuspendLayout();
             Text = caption;
@@ -21,20 +23,33 @@ namespace ReTime
             BackColor = Paper.Surface;
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
+            FormBorderStyle = rounded ? FormBorderStyle.None : FormBorderStyle.FixedDialog;
             ClientSize = new Size(DialogWidth, contentHeight + 67);
-            FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
             ShowIcon = false;
 
+            Control container = this;
+            if (rounded)
+            {
+                Surface = new Panel { BackColor = Paper.Surface };
+                Controls.Add(Surface);
+                WindowSurface.Apply(this, Surface);
+                ClientSizeChanged += (sender, args) => WindowSurface.Apply(this, Surface);
+                DpiChanged += (sender, args) => WindowSurface.Apply(this, Surface);
+                container = Surface;
+            }
             // Keep actions reachable on short or high-DPI desktops.
             body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, TabIndex = 0 };
-            Controls.Add(body);
+            container.Controls.Add(body);
             var footer = new Panel { Dock = DockStyle.Bottom, Size = new Size(DialogWidth, 67), TabIndex = 1 };
-            Controls.Add(footer);
-            footer.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Paper.Line });
+            container.Controls.Add(footer);
+            footer.Controls.Add(rounded
+                ? new Panel { Bounds = new Rectangle(Inset, 0, ContentWidth, 1), BackColor = Paper.Line,
+                              Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right }
+                : new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Paper.Line });
             var save = new DialogAction(true) {
                 Name = "saveButton", Text = T("保存", "Save"), DialogResult = DialogResult.OK,
                 Bounds = new Rectangle(DialogWidth - Inset - 94, 15, 94, 37), TabIndex = 1
@@ -213,37 +228,57 @@ namespace ReTime
         private readonly SegmentedChoice language, placement, side;
         private readonly DialogSwitch compact;
         private readonly TrackBar opacity;
-        private readonly Label layer, edge, opacityLabel, percent;
+        private readonly Label heading, layer, edge, opacityLabel, percent;
+        private readonly MarkButton close;
         internal event Action<string> LanguageChanged;
         private string SelectedLanguage { get { return language.SelectedIndex == 1 ? English : Chinese; } }
 
-        internal DeskSettingsDialog(DeskPreferences preferences) : base("", 352)
+        internal DeskSettingsDialog(DeskPreferences preferences) : base("", 358, rounded: true)
         {
-            Caption("语言 / Language", Inset, 16, 129, 40);
+            var header = new Panel { Size = new Size(Surface.ClientSize.Width, 58), Dock = DockStyle.Top, TabIndex = 2 };
+            Surface.Controls.Add(header);
+            heading = new Label { Name = "settingsTitle", AutoSize = false, Font = Paper.RowEmphasis,
+                Bounds = new Rectangle(Inset, 0, 295, 58), TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
+            header.Controls.Add(heading);
+            close = new MarkButton("closeSettings", "", Mark.Close, (sender, args) =>
+            {
+                DialogResult = DialogResult.Cancel;
+                Close();
+            }) { Bounds = new Rectangle(header.Width - Inset - 30, 13, 32, 32),
+                 Anchor = AnchorStyles.Right | AnchorStyles.Top };
+            header.Controls.Add(close);
+            var headerLine = new Panel { Bounds = new Rectangle(Inset, 57, header.Width - Inset * 2, 1),
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom, BackColor = Paper.Line };
+            header.Controls.Add(headerLine);
+            header.MouseDown += DragHeader;
+            heading.MouseDown += DragHeader;
+
+            const int valueLeft = 158, valueWidth = DialogWidth - Inset - valueLeft;
+            Caption("语言 / Language", Inset, 12, 129, 40);
             language = Place(new SegmentedChoice("languageChoice", 2) { AccessibleName = "语言 / Language" },
-                158, 16, DialogWidth - Inset - 158, 40);
+                valueLeft, 12, valueWidth, 40);
             language.SetLabels("简体中文", "English");
             language.SelectedIndex = preferences.Language == English ? 1 : 0;
-            Divider(73);
+            Divider(65);
 
-            layer = Caption("", Inset, 86, ContentWidth, 28);
-            placement = Place(new SegmentedChoice("placementChoice", 3), Inset, 119, ContentWidth, 40);
+            layer = Caption("", Inset, 80, 129, 40);
+            placement = Place(new SegmentedChoice("placementChoice", 3), valueLeft, 80, valueWidth, 40);
             placement.SelectedIndex = preferences.Placement == "top" ? 0 : preferences.Placement == "bottom" ? 2 : 1;
-            edge = Caption("", Inset, 177, 124, 40);
-            side = Place(new SegmentedChoice("sideChoice", 2), 158, 177, DialogWidth - Inset - 158, 40);
+            edge = Caption("", Inset, 131, 129, 40);
+            side = Place(new SegmentedChoice("sideChoice", 2), valueLeft, 131, valueWidth, 40);
             side.SelectedIndex = preferences.Side == "left" ? 0 : 1;
             compact = Place(new DialogSwitch { Name = "compactChoice", Checked = preferences.Compact },
-                Inset, 228, ContentWidth, 36);
-            Divider(275);
+                Inset, 181, ContentWidth, 34);
+            Divider(228);
 
-            opacityLabel = Caption("", Inset, 286, ContentWidth - 72, 27);
-            percent = Caption("", DialogWidth - Inset - 64, 286, 64, 27);
+            opacityLabel = Caption("", Inset, 239, ContentWidth - 72, 27);
+            percent = Caption("", DialogWidth - Inset - 64, 239, 64, 27);
             percent.TextAlign = ContentAlignment.MiddleRight;
             percent.ForeColor = Paper.Muted;
-            opacity = Place(new TrackBar { Name = "opacityChoice", Minimum = 50, Maximum = 100,
+            opacity = Place(new OpacitySlider { Name = "opacityChoice", Minimum = 50, Maximum = 100,
                 Value = Math.Max(50, Math.Min(100, preferences.Opacity)), AutoSize = false,
                 TickStyle = TickStyle.None, SmallChange = 1, LargeChange = 5, BackColor = Paper.Surface },
-                Inset - 5, 316, ContentWidth + 10, 28);
+                Inset, 266, ContentWidth, 28);
             opacity.ValueChanged += (sender, args) => percent.Text = opacity.Value + "%";
             percent.Text = opacity.Value + "%";
             RefreshLabels();
@@ -258,7 +293,8 @@ namespace ReTime
 
         private void RefreshLabels()
         {
-            Text = T("桌面设置", "Desktop settings");
+            Text = heading.Text = T("桌面设置", "Desktop settings");
+            close.AccessibleName = T("关闭设置", "Close settings");
             layer.Text = placement.AccessibleName = T("窗口层级", "Window level");
             placement.SetLabels(T("置顶", "On top"), T("普通", "Normal"), T("置底", "Behind"));
             edge.Text = side.AccessibleName = T("收起位置", "Fold to");
@@ -267,6 +303,21 @@ namespace ReTime
             opacityLabel.Text = opacity.AccessibleName = T("窗口不透明度", "Window opacity");
             ((Button)CancelButton).Text = T("取消", "Cancel");
             ((Button)AcceptButton).Text = T("保存", "Save");
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool ReleaseCapture();
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+        private void DragHeader(object sender, MouseEventArgs args)
+        {
+            if (args.Button != MouseButtons.Left) return;
+            var cursor = Cursor.Position;
+            ReleaseCapture();
+            // Give the borderless window native caption dragging across monitors.
+            const int nonClientButtonDown = 0x00A1, caption = 2;
+            SendMessage(Handle, nonClientButtonDown, (IntPtr)caption, (IntPtr)((cursor.Y << 16) | (cursor.X & 0xffff)));
         }
 
         internal void ApplyTo(DeskPreferences p)

@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -106,7 +108,9 @@ namespace ReTime
             Console.WriteLine("PASS real WinForms board: capture, tabs, layering, compact, rail, due alert, snooze and reopen");
         }
 
-        private static void SelectLanguage(Form board, string language, bool save)
+        private enum SettingsExit { Save, Escape, Close }
+
+        private static void SelectLanguage(Form board, string language, SettingsExit exit)
         {
             bool english=language==UiLanguage.English;
             Exception failure=null;
@@ -122,9 +126,22 @@ namespace ReTime
                         "The visible settings dialog did not change language in place.");
                     Require(ControlOf<Button>(board,"captureMode").Text==(english ? "Quiet" : "安静模式"),
                         "The visible board did not change while settings were open.");
+                    if (exit == SettingsExit.Save) dialog.AcceptButton.PerformClick();
+                    else
+                    {
+                        ControlOf<TrackBar>(dialog,"opacityChoice").Value = 60;
+                        if (exit == SettingsExit.Escape)
+                        {
+                            var key = Message.Create(dialog.Handle, 0x0100, (IntPtr)(int)Keys.Escape, IntPtr.Zero);
+                            Require(dialog.PreProcessMessage(ref key), "Settings did not handle Escape.");
+                        }
+                        else ControlOf<Button>(dialog,"closeSettings").PerformClick();
+                    }
+                    Require(dialog.DialogResult == (exit == SettingsExit.Save ? DialogResult.OK : DialogResult.Cancel),
+                        "Unexpected result when dismissing settings with " + exit);
                 }
                 catch(Exception ex) { failure=ex; }
-                finally { (save && failure==null ? dialog.AcceptButton : dialog.CancelButton).PerformClick(); }
+                finally { if (failure != null) dialog.CancelButton.PerformClick(); }
             }));
             ControlOf<Button>(board,"settingsButton").PerformClick();
             if(failure!=null) throw failure;
@@ -148,10 +165,14 @@ namespace ReTime
                 var preview=ControlOf<Label>(board,"capturePreview");
                 var submit=ControlOf<Button>(board,"addButton");
                 Require(preview.Text.Contains("明天") && submit.Enabled, "Missing initial Chinese preview.");
-                SelectLanguage(board,UiLanguage.English,false);
-                Require(board.Text.Contains("桌面提醒") && store.Settings.Language==UiLanguage.Chinese &&
-                    preview.Text.Contains("明天"),"Cancel did not restore the previous language.");
-                SelectLanguage(board,UiLanguage.English,true);
+                foreach (var exit in new[] { SettingsExit.Escape, SettingsExit.Close })
+                {
+                    SelectLanguage(board,UiLanguage.English,exit);
+                    Require(board.Text.Contains("桌面提醒") && store.Settings.Language==UiLanguage.Chinese &&
+                        store.Settings.Opacity==prefs.Opacity && preview.Text.Contains("明天"),
+                        exit + " did not restore the previous language and opacity.");
+                }
+                SelectLanguage(board,UiLanguage.English,SettingsExit.Save);
                 Require(board.Text.Contains("Desktop reminders") && input.AccessibleName=="Task and time" &&
                     ControlOf<ListBox>(board,"reminderList").AccessibleName=="Reminder list" &&
                     ControlOf<Button>(board,"pendingTab").Text.StartsWith("To do") &&
@@ -167,10 +188,10 @@ namespace ReTime
                 Require(!submit.Enabled && preview.Text.Contains("Add a time"), "English parser error was not shown.");
                 input.Text="Meeting tomorrow at 3 pm";
                 Require(submit.Enabled && preview.Text=="Tomorrow 15:00 · No alert", "English time expression not previewed.");
-                SelectLanguage(board,UiLanguage.Chinese,true);
+                SelectLanguage(board,UiLanguage.Chinese,SettingsExit.Save);
                 Require(submit.Enabled && preview.Text.Contains("明天 15:00") && input.Text=="Meeting tomorrow at 3 pm",
                     "Chinese display did not preserve English input and its schedule.");
-                SelectLanguage(board,UiLanguage.English,true);
+                SelectLanguage(board,UiLanguage.English,SettingsExit.Save);
                 board.FoldBoard(); Pump(100);
                 var card=Application.OpenForms.OfType<DueWindow>().Single(f=>f.Visible);
                 Require(card.ReminderId==previous.Id && ControlOf<Label>(card,"dueTitle").Text=="中文 Title" &&
@@ -226,10 +247,40 @@ namespace ReTime
             form.PerformLayout();
             form.Refresh();
             Pump(80);
-            using (var image = new Bitmap(form.Width, form.Height))
+            var bounds = form.ClientRectangle;
+            Require(form.FormBorderStyle == FormBorderStyle.None && bounds.Size == form.Size,
+                "The preview needs the actual borderless window surface.");
+            var corners = new[] { bounds.Location, new Point(bounds.Right - 1, 0),
+                new Point(0, bounds.Bottom - 1), new Point(bounds.Right - 1, bounds.Bottom - 1) };
+            var center = new Point(bounds.Width / 2, bounds.Height / 2);
+            Require(form.Region != null && corners.All(p => !form.Region.IsVisible(p)) &&
+                form.Region.IsVisible(center), "The live window has square or missing corners.");
+
+            // DrawToBitmap prints the controls, but does not copy the HWND's shape into the alpha channel.
+            using (var native = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppRgb))
+            using (var image = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppArgb))
+            using (var outline = WindowSurface.OutlineFor(form))
             {
-                form.DrawToBitmap(image, new Rectangle(Point.Empty, form.Size));
-                image.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+                form.DrawToBitmap(native, bounds);
+                using (var g = Graphics.FromImage(image))
+                using (var content = new TextureBrush(native, WrapMode.Clamp))
+                {
+                    g.Clear(Color.Transparent);
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.FillPath(content, outline);
+                }
+                Require(corners.All(p => image.GetPixel(p.X, p.Y).A == 0) &&
+                    image.GetPixel(center.X, center.Y).A == 255, "The PNG lost the window's transparent corners.");
+                int radius = (int)Math.Ceiling(WindowSurface.RadiusFor(form));
+                bool smooth = false;
+                for (int y = 0; y < radius && !smooth; y++)
+                    for (int x = 0; x < radius && !smooth; x++)
+                    {
+                        byte alpha = image.GetPixel(x, y).A;
+                        smooth = alpha > 0 && alpha < 255;
+                    }
+                Require(smooth, "The exported corner is aliased.");
+                if (path != null) image.Save(path, ImageFormat.Png);
             }
         }
 
@@ -256,7 +307,7 @@ namespace ReTime
                 var list = ControlOf<ListBox>(board, "reminderList");
                 Require(list.ItemHeight >= Math.Ceiling(68 * board.DeviceDpi / 96.0),
                     "The list rows do not have space for the larger font.");
-                if (picture != null) SavePreview(board, picture);
+                SavePreview(board, picture);
                 foreach (var language in new[] { UiLanguage.Chinese, UiLanguage.English })
                 {
                     prefs.Language = language;
@@ -265,6 +316,11 @@ namespace ReTime
                     {
                         settings.Show(board);
                         Pump(80);
+                        var heading = ControlOf<Label>(settings, "settingsTitle");
+                        var close = ControlOf<Button>(settings, "closeSettings");
+                        Require(settings.FormBorderStyle == FormBorderStyle.None && heading.Text == settings.Text &&
+                            close.AccessibleName == (language == UiLanguage.English ? "Close settings" : "关闭设置") &&
+                            heading.Right <= close.Left, "The settings title and close button did not fit the custom header.");
                         var choices = new[] { "languageChoice", "placementChoice", "sideChoice" };
                         foreach (string group in choices)
                         {
@@ -278,15 +334,19 @@ namespace ReTime
                                     "Clipped setting option: " + button.Text);
                             }
                         }
-                        if (picture != null)
-                        {
-                            string name = language == UiLanguage.English ? "settings-en.png" : "settings-zh.png";
-                            SavePreview(settings, Path.Combine(Path.GetDirectoryName(picture), name));
-                        }
+                        Require(Math.Abs(WindowSurface.RadiusFor(board) / (double)board.DeviceDpi -
+                            WindowSurface.RadiusFor(settings) / (double)settings.DeviceDpi) < 0.01,
+                            "Settings and board have different corner radii at the same scale.");
+                        string name = language == UiLanguage.English ? "settings-en.png" : "settings-zh.png";
+                        SavePreview(settings, picture == null ? null : Path.Combine(Path.GetDirectoryName(picture), name));
                         var middle = ControlOf<RadioButton>(settings, "placementChoice1");
                         middle.PerformClick();
                         ControlOf<RadioButton>(settings, "sideChoice0").PerformClick();
-                        ControlOf<TrackBar>(settings, "opacityChoice").Value = 72;
+                        var opacity = ControlOf<TrackBar>(settings, "opacityChoice");
+                        opacity.Value = 71;
+                        opacity.Focus();
+                        SendMessage(opacity.Handle, 0x0100, (IntPtr)(int)Keys.Right, IntPtr.Zero);
+                        SendMessage(opacity.Handle, 0x0101, (IntPtr)(int)Keys.Right, IntPtr.Zero);
                         var changed = store.Settings;
                         settings.ApplyTo(changed);
                         Require(changed.Placement == "normal" && changed.Side == "left" && changed.Opacity == 72,

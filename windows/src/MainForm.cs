@@ -177,11 +177,9 @@ namespace ReTime
         private void Arrange()
         {
             if(!ready || positioning) return;
-            int w=(int)Math.Round(ClientSize.Width*96.0/DeviceDpi), h=(int)Math.Round(ClientSize.Height*96.0/DeviceDpi);
-            board.SetBounds(1,1,Math.Max(1,ClientSize.Width-2),Math.Max(1,ClientSize.Height-2));
-            rail.Bounds=ClientRectangle;
             if(prefs.Folded) return;
-            int inner = w - 2;
+            int inner = (int)Math.Round(board.ClientSize.Width * 96.0 / DeviceDpi);
+            int h = (int)Math.Round(board.ClientSize.Height * 96.0 / DeviceDpi);
             int headerHeight = prefs.Compact ? 50 : 56;
             int sideInset = inner < 400 ? 10 : 16;
             int toolWidth = inner < 400 ? 30 : 34;
@@ -237,7 +235,6 @@ namespace ReTime
         private void DrawRail(object sender,PaintEventArgs e)
         {
             var g=e.Graphics; g.Clear(Paper.Surface);
-            ControlPaint.DrawBorder(g,rail.ClientRectangle,Paper.Line,ButtonBorderStyle.Solid);
             if(brandIcon.Image!=null) g.DrawImage(brandIcon.Image,new Rectangle((rail.Width-P(17))/2,P(7),P(17),P(17)));
             string text=alert==null ? "ReTime" : T("到点", "Due");
             var state=g.Save(); g.TranslateTransform(rail.Width/2f,rail.Height/2f+P(5)); g.RotateTransform(prefs.Side=="left" ? 90 : -90);
@@ -270,16 +267,23 @@ namespace ReTime
             if(prefs.Folded) { x=prefs.Side=="left" ? a.Left : a.Right-size.Width; y+=(P(prefs.Compact ? CompactHeight : FullHeight)-size.Height)/2; }
             x=Math.Max(a.Left,Math.Min(x,a.Right-size.Width)); y=Math.Max(a.Top,Math.Min(y,a.Bottom-size.Height));
             SetBounds(x,y,size.Width,size.Height);
-            float radius = P(prefs.Folded ? 10 : 16);
-            using (var outline = Paper.Rounded(ClientRectangle, radius))
-                Region = new Region(outline);
-            using (var inside = Paper.Rounded(new RectangleF(0, 0, Width - 2, Height - 2), radius - 1))
-                board.Region = new Region(inside);
+            FitSurface();
             rail.Visible=prefs.Folded; board.Visible=!prefs.Folded;
             if(prefs.Folded) rail.BringToFront();
             Opacity=Math.Max(50,Math.Min(100,prefs.Opacity))/100.0;
             positioning=false;
             Arrange(); ApplyLayer(); RefreshTools();
+        }
+        private void FitSurface()
+        {
+            WindowSurface.Apply(this, prefs.Folded ? (Control)rail : board);
+        }
+        protected override void OnClientSizeChanged(EventArgs e)
+        {
+            base.OnClientSizeChanged(e);
+            if (!ready || positioning || WindowState == FormWindowState.Minimized) return;
+            FitSurface();
+            Arrange();
         }
         private void RememberPosition()
         {
@@ -542,7 +546,6 @@ namespace ReTime
             { var rect=list.GetItemRectangle(list.SelectedIndex); ShowItemMenu((ReminderItem)list.SelectedItem,new Point(rect.Right/2,rect.Top+rect.Height/2)); return true; }
             return base.ProcessCmdKey(ref msg,data);
         }
-        protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); ControlPaint.DrawBorder(e.Graphics,ClientRectangle,Paper.Line,ButtonBorderStyle.Solid); }
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if(ready)

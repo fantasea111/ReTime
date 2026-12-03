@@ -79,7 +79,7 @@ namespace ReTime
         }
     }
 
-    internal enum Mark { Compact, Expand, Settings, Top, Normal, Bottom, FoldLeft, FoldRight, Calendar, Enter, Layers }
+    internal enum Mark { Compact, Expand, Settings, Top, Normal, Bottom, FoldLeft, FoldRight, Calendar, Enter, Layers, Close }
 
     internal sealed class CaptureBox : TextBox
     {
@@ -164,6 +164,10 @@ namespace ReTime
             {
                 switch (mark)
                 {
+                    case Mark.Close:
+                        g.DrawLine(p, 5, 5, 15, 15);
+                        g.DrawLine(p, 15, 5, 5, 15);
+                        break;
                     case Mark.Top: case Mark.Bottom: case Mark.Normal: case Mark.Layers:
                         for (int i = 2; i >= 0; i--)
                         {

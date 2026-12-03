@@ -1,10 +1,66 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace ReTime
 {
+    internal sealed class OpacitySlider : TrackBar
+    {
+        public OpacitySlider()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, out NativeRect rect);
+
+        protected override void OnValueChanged(EventArgs e)
+        {
+            base.OnValueChanged(e);
+            Invalidate();
+        }
+
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            // Read the thumb position from the native control so pointer hit-testing,
+            // keyboard increments and accessibility use exactly the displayed value.
+            const int getThumbRect = 0x0400 + 25;
+            SendMessage(Handle, getThumbRect, IntPtr.Zero, out NativeRect thumb);
+            float scale = DeviceDpi / 96f;
+            float x = (thumb.Left + thumb.Right) / 2f, middle = (thumb.Top + thumb.Bottom) / 2f;
+            float radius = 7.5f * scale;
+            float start = Math.Min(radius + scale, Width / 2f), end = Width - start;
+            x = Math.Max(start, Math.Min(end, x));
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            bool contrast = SystemInformation.HighContrast;
+            Color ink = contrast ? SystemColors.WindowText : Paper.Ink;
+            Color track = contrast ? SystemColors.GrayText : Paper.Line;
+            using (var basePen = new Pen(track, 3.5f * scale) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var fillPen = new Pen(ink, basePen.Width) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var fill = new SolidBrush(contrast ? SystemColors.Window : Color.White))
+            using (var rim = new Pen(ink, 1.4f * scale))
+            {
+                g.DrawLine(basePen, start, middle, end, middle);
+                if (x > start) g.DrawLine(fillPen, start, middle, x, middle);
+                var knob = new RectangleF(x - radius, middle - radius, 2 * radius, 2 * radius);
+                g.FillEllipse(fill, knob);
+                g.DrawEllipse(rim, knob);
+            }
+            if (Focused && ShowFocusCues)
+                ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -1, -1), ink, BackColor);
+        }
+    }
+
     // Each segment remains a native radio button so arrow keys, Tab and screen readers
     // work the same way as in a standard Windows option group.
     internal sealed class SegmentedChoice : Panel
