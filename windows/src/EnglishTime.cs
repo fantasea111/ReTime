@@ -40,7 +40,7 @@ namespace ReTime
         internal const string Clock =
             @"(?i:" + Start + @"(?:" + Duration + @"|(?:at\s+)?(?:" + TwelveHour + @"|(?<fixed>noon|midnight))|at\s+(?<atHour>[0-9]+)(?::(?<atMinute>[0-9]*))?)" + End + @")";
         internal const string Period =
-            @"(?i:" + Start + @"(?:(?:in\s+the|(?<thisPeriod>this))\s+(?<qualifiedPeriod>morning|afternoon|evening)|(?<adjacentPeriod>morning|afternoon|evening)(?=\s+(?:at\s+)?[0-9]))" + End + @")";
+            @"(?i:" + Start + @"(?:(?:in\s+the|(?<thisPeriod>this))\s+(?<qualifiedPeriod>morning|afternoon|evening)|(?<adjacentPeriod>morning|afternoon|evening)(?=\s+(?:at\s+)?[0-9])|(?<trailingPeriod>morning|afternoon|evening))" + End + @")";
         private const string RangeJoin =
             @"\s*(?:[-–—~]|to|or)\s*";
         internal const string ShortRange =

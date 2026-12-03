@@ -29,6 +29,9 @@ namespace ReTime
             Expect("Stretch 30 minutes from now", "Stretch", At(2026, 12, 31, 14, 40, 25), now);
             Expect("Meet in two days at 3 PM", "Meet", At(2027, 1, 2, 15, 0), now);
             Expect("Plan two days from now at noon", "Plan", At(2027, 1, 2, 12, 0), now);
+            Expect("Call at 3 tomorrow afternoon", "Call", At(2027, 1, 1, 15, 0), now);
+            Expect("Call at 3 pm tomorrow afternoon", "Call", At(2027, 1, 1, 15, 0), now);
+            Expect("Prepare the morning report at 4 pm", "Prepare the morning report", At(2026, 12, 31, 16, 0), now);
             Expect("Meeting tomorrow at 3 pm", "Meeting", At(2027, 1, 1, 15, 0), now);
             Expect("Remind me to stretch in 30 minutes", "stretch", At(2026, 12, 31, 14, 40, 25), now);
             Expect("Call Sam on Friday at noon", "Call Sam", At(2027, 1, 1, 12, 0), now);

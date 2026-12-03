@@ -138,7 +138,12 @@ namespace ReTime
                 .Where(m => m.Value.EndsWith("后", StringComparison.Ordinal) || m.Groups["enRelative"].Success).ToArray();
             Match[] days = DatePattern.Matches(original).Cast<Match>().Where(d =>
                 !durations.Any(m => d.Index < m.Index + m.Length && m.Index < d.Index + d.Length)).ToArray();
-            Match[] periods = PeriodPattern.Matches(original).Cast<Match>().ToArray();
+            Match[] periods = PeriodPattern.Matches(original).Cast<Match>().Where(periodMatch =>
+                !periodMatch.Groups["trailingPeriod"].Success || days.Any(dateMatch =>
+                {
+                    int end = dateMatch.Index + dateMatch.Length;
+                    return end <= periodMatch.Index && string.IsNullOrWhiteSpace(original.Substring(end, periodMatch.Index - end));
+                })).ToArray();
             char[] masked = original.ToCharArray();
             foreach (Match token in days.Concat(periods).Concat(durations))
                 for (int i = token.Index; i < token.Index + token.Length; i++) masked[i] = '\uFFFC';
@@ -170,7 +175,8 @@ namespace ReTime
             if (thisPeriod && day != null) return new CaptureResult(original, error: Ambiguous);
             string period = periods.Length == 0 ? "" : periods[0].Value;
             string englishDay = Part(day, "enDay").ToLowerInvariant();
-            switch ((Part(periods.FirstOrDefault(), "qualifiedPeriod") + Part(periods.FirstOrDefault(), "adjacentPeriod")).ToLowerInvariant())
+            switch ((Part(periods.FirstOrDefault(), "qualifiedPeriod") + Part(periods.FirstOrDefault(), "adjacentPeriod") +
+                Part(periods.FirstOrDefault(), "trailingPeriod")).ToLowerInvariant())
             {
                 case "morning": period = "上午"; break;
                 case "afternoon": period = "下午"; break;

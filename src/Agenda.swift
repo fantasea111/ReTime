@@ -124,7 +124,16 @@ enum Agenda {
     let days = matches(datePattern).filter { day in
       !durations.contains { NSIntersectionRange(day.range, $0.range).length > 0 }
     }
-    let periods = matches(periodPattern)
+    let periods = matches(periodPattern).filter { period in
+      guard !part(period, "trailingPeriod").isEmpty else { return true }
+      // A bare trailing period belongs to its date in “at 3 tomorrow afternoon”.
+      return days.contains { day in
+        let end = NSMaxRange(day.range)
+        guard end <= period.range.location else { return false }
+        let gap = text.substring(with: NSRange(location: end, length: period.range.location - end))
+        return gap.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      }
+    }
     // Keep UTF-16 offsets stable so the weekday in 周三三点 cannot become part of the hour.
     let masked = NSMutableString(string: original)
     for token in days + periods + durations {
@@ -154,7 +163,7 @@ enum Agenda {
     }
     guard matches(vagueDay, in: masked as String).isEmpty else { return error("日期不够明确，请点日历选择具体日期") }
     let day = days.first
-    let partOfDay = part(periods.first, "qualifiedPeriod") + part(periods.first, "adjacentPeriod")
+    let partOfDay = part(periods.first, "qualifiedPeriod") + part(periods.first, "adjacentPeriod") + part(periods.first, "trailingPeriod")
     let thisPeriod = !part(periods.first, "thisPeriod").isEmpty
     if thisPeriod && day != nil { return error(ambiguous) }
     let periodText = ["morning":"上午", "afternoon":"下午", "evening":"晚上"][partOfDay.lowercased()]

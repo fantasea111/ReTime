@@ -37,7 +37,7 @@ enum EnglishTime {
   static let clock =
     #"(?i:\#(start)(?:\#(duration)|(?:at\s+)?(?:\#(twelveHour)|(?<fixed>noon|midnight))|at\s+(?<atHour>[0-9]+)(?::(?<atMinute>[0-9]*))?)\#(end))"#
   static let period =
-    #"(?i:\#(start)(?:(?:in\s+the|(?<thisPeriod>this))\s+(?<qualifiedPeriod>morning|afternoon|evening)|(?<adjacentPeriod>morning|afternoon|evening)(?=\s+(?:at\s+)?[0-9]))\#(end))"#
+    #"(?i:\#(start)(?:(?:in\s+the|(?<thisPeriod>this))\s+(?<qualifiedPeriod>morning|afternoon|evening)|(?<adjacentPeriod>morning|afternoon|evening)(?=\s+(?:at\s+)?[0-9])|(?<trailingPeriod>morning|afternoon|evening))\#(end))"#
   private static let rangeJoin =
     #"\s*(?:[-–—~]|to|or)\s*"#
   static let shortRange =
