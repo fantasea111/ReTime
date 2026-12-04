@@ -1,6 +1,6 @@
 # ReTime
 
-[简体中文](README.md) · English · [Download for Windows or Mac](#download-retime-152-preview)
+[简体中文](README.md) · English · [Download for Windows or Mac](#download-retime-153-preview)
 
 **ReTime is a desktop reminder list for Windows and macOS that lets you write a plan in your own words.** Type `Meeting tomorrow at 3 pm`. ReTime picks out the task (**Meeting**) and the time (**tomorrow, 3:00 PM**). Check the preview, choose **Remind** or **Quiet**, and press Enter.
 
@@ -20,14 +20,16 @@ Write the task first, lead with the time, or use an English task name with a Chi
 
 <img src="assets/windows-board.png" width="340" alt="Windows list in Chinese showing two scheduled tasks and one untimed task"> <img src="assets/windows-settings.png" width="280" alt="Windows Desktop Settings in English with language, window level, screen edge and opacity controls">
 
-## Download ReTime 1.5.2 preview
+## Download ReTime 1.5.3 preview
+
+On Windows, this update fixes overlapping text and black streaks that could appear around **Set a time** when editing a task.
 
 | Your computer | Download |
 | --- | --- |
-| Windows 10 22H2 or Windows 11, x64 | [Windows installer (EXE)](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/ReTime-1.5.2-Windows-x64-Setup.exe) |
-| macOS 13 or later, Apple silicon or Intel | [Mac disk image (DMG)](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/ReTime-1.5.2-macOS-universal.dmg) · [Alternative ZIP](https://github.com/fantasea111/ReTime/releases/download/v1.5.2/ReTime-1.5.2-macOS-universal.zip) |
+| Windows 10 22H2 or Windows 11, x64 | [Windows installer (EXE)](https://github.com/fantasea111/ReTime/releases/download/v1.5.3/ReTime-1.5.3-Windows-x64-Setup.exe) |
+| macOS 13 or later, Apple silicon or Intel | [Mac disk image (DMG)](https://github.com/fantasea111/ReTime/releases/download/v1.5.3/ReTime-1.5.3-macOS-universal.dmg) · [Alternative ZIP](https://github.com/fantasea111/ReTime/releases/download/v1.5.3/ReTime-1.5.3-macOS-universal.zip) |
 
-The release page includes SHA-256 checksums for all three downloads. [1.5.2 release notes and checksums](https://github.com/fantasea111/ReTime/releases/tag/v1.5.2)
+The release page includes SHA-256 checksums for all three downloads. [1.5.3 release notes and checksums](https://github.com/fantasea111/ReTime/releases/tag/v1.5.3)
 
 - **macOS** — quit ReTime, open the DMG and drag ReTime into Applications. Choose **Replace** when Finder asks, then reopen ReTime from Applications.
 - **Windows** — quit ReTime from the system tray, run the EXE from the same Windows account, then launch ReTime from the Start menu.
