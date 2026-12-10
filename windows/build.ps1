@@ -13,14 +13,27 @@ $nsis = if ($nsisCommand) { $nsisCommand.Source } else {
     Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'NSIS\makensis.exe'
 }
 if (-not (Test-Path -LiteralPath $nsis)) { throw 'Install NSIS 3 Unicode to build the installer.' }
-& dotnet build $project -c Release -o $appOutput --nologo
-if ($LASTEXITCODE -ne 0) { throw 'Application build failed.' }
+function Invoke-BuildCheck([string]$Stage, [string]$Program, [string[]]$Arguments) {
+    & $Program @Arguments 2>&1 | Tee-Object -Variable stageOutput | Out-Host
+    $code = $LASTEXITCODE
+    if ($code -eq 0) { return }
+    if ($env:GITHUB_STEP_SUMMARY) {
+        # Keep the failing tool's output readable in the public job summary.
+        $tail = ($stageOutput | Select-Object -Last 15 | ForEach-Object { [string]$_ }) -join [Environment]::NewLine
+        if ($tail.Length -gt 7000) { $tail = $tail.Substring($tail.Length - 7000) }
+        $escaped = [Net.WebUtility]::HtmlEncode($tail)
+        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "### $Stage (exit $code)`n`n<pre>$escaped</pre>"
+        $annotation = $tail.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+        Write-Host "::error title=${Stage}::$annotation"
+    }
+    exit $code
+}
+
+Invoke-BuildCheck 'Build Windows application' 'dotnet' @('build', $project, '-c', 'Release', '-o', $appOutput, '--nologo')
 if ($Test) {
     $checks = Join-Path $OutputDirectory 'checks'
-    & dotnet build (Join-Path $PSScriptRoot 'tests\WindowsChecks.csproj') -c Release -o $checks --nologo
-    if ($LASTEXITCODE -ne 0) { throw 'Could not build the Windows tests.' }
-    & (Join-Path $checks 'WindowsChecks.exe') (Join-Path $OutputDirectory 'board.png')
-    if ($LASTEXITCODE -ne 0) { throw 'Windows tests failed.' }
+    Invoke-BuildCheck 'Build Windows checks' 'dotnet' @('build', (Join-Path $PSScriptRoot 'tests\WindowsChecks.csproj'), '-c', 'Release', '-o', $checks, '--nologo')
+    Invoke-BuildCheck 'Run Windows checks' (Join-Path $checks 'WindowsChecks.exe') @((Join-Path $OutputDirectory 'board.png'))
 }
 $setup = Join-Path $OutputDirectory "ReTime-$version-Windows-x64-Setup.exe"
 $app = Join-Path $appOutput 'ReTime.exe'

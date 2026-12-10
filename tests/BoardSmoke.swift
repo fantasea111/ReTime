@@ -333,15 +333,20 @@ struct BoardSmoke {
         try press("qishi.capture.calendar")
         func putEditorTitle(_ text: String) throws {
             let field = try lookup("qishi.editor.title")
-            guard AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, text as CFString) == .success else {
-                throw SmokeFailure("编辑窗未接收事项名称")
+            _ = AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+            settle()
+            guard let editor = NSApp.windows.first(where: { $0.isVisible && $0 != window && $0.firstResponder is NSTextView })?.firstResponder as? NSTextView else {
+                throw SmokeFailure("编辑窗中的名称输入框未取得焦点")
             }
+            editor.selectAll(nil)
+            editor.insertText(text, replacementRange: editor.selectedRange())
             settle()
         }
         try putEditorTitle("明天下午三点汇报")
         try press("qishi.editor.scheduled")
         let cleanField = try lookup("qishi.editor.title")
-        try require(attribute(cleanField, kAXValueAttribute) as? String == "汇报", "手动调整时间后标题框仍含自动识别的时间")
+        let displayed = attribute(cleanField, kAXValueAttribute) as? String
+        try require(displayed == "汇报", "手动调整时间后标题应为「汇报」，实际为「\(displayed ?? "空")」")
         try putEditorTitle("汇报表")
         try press("qishi.editor.save")
         guard let amended = store.items.last, amended.title == "汇报表", amended.due == nil else {

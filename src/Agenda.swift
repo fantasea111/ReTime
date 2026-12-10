@@ -53,14 +53,18 @@ enum Agenda {
   }
   private static let number = "[0-9０-９零〇一二两三四五六七八九十]+"
   private static let dayUnit = #"天|周|个?(?:星期|礼拜)"#
-  private static let relativeDay = #"(?<![0-9０-９.．])(?:再过|(?=\#(number)\s*(?:\#(dayUnit))(?:之|以)?后))(?<zhDays>\#(number))\s*(?<zhDayUnit>\#(dayUnit))(?:(?:之|以)?后)?"#
-  private static let fractionalDay = #"[.．][0-9０-９]+\s*(?:\#(dayUnit))(?:之|以)?后|(?i:\b(?:in|after)\s+[0-9]*\.[0-9]+\s+(?:days?|weeks?)\b)"#
+  private static let relativeDay = #"(?<![0-9０-９零〇一二两三四五六七八九十.．])(?:再过|(?=\#(number)\s*(?:\#(dayUnit))(?:之|以)?后))(?<zhDays>\#(number))\s*(?<zhDayUnit>\#(dayUnit))(?:(?:之|以)?后)?"#
+  // Reject a whole unsupported count before masking dates; never use a numeric tail on its own.
+  private static let invalidCount = #"(?:[.．][0-9０-９]+|[-−－负]\s*\#(number)|[百千万億亿][零〇一二两三四五六七八九十百千万億亿]*)"#
+  private static let invalidDayOffset = try! NSRegularExpression(pattern:
+    #"\#(invalidCount)\s*(?:\#(dayUnit))(?:之|以)?后|再过[0-9０-９]*\#(invalidCount)\s*(?:\#(dayUnit))"# + "|" +
+    #"(?i:\b(?:in|after)\s+[0-9]*\#(invalidCount)\s+(?:days?|weeks?)\b|\#(invalidCount)\s+(?:days?|weeks?)\s+from\s+now\b)"#)
   private static let datePattern = try! NSRegularExpression(pattern: EnglishTime.date + "|" +
     #"(?:(?:(?<year>[0-9０-９]{4})年)?(?<month>[0-9０-９]{1,2})月(?<day>[0-9０-９]{1,2})[日号]|(?<![0-9０-９./-])(?:(?<isoYear>[0-9０-９]{4})/)?(?<isoMonth>[0-9０-９]{1,2})/(?<isoDay>[0-9０-９]{1,2})(?![0-9０-９/])|(?<![0-9０-９-])(?<longYear>[0-9０-９]{4})-(?<longMonth>[0-9０-９]{1,2})-(?<longDay>[0-9０-９]{1,2})(?![0-9０-９-])|\#(relativeDay)|(?<week>(?:下下|本|这|下)?(?:周|星期|礼拜))(?<weekday>[一二三四五六日天])|(?<word>大后天|后天|明天|明早|明晚|今天|今日|今早|今晚))"#)
   private static let periodPattern = try! NSRegularExpression(pattern: EnglishTime.period + "|凌晨|早上|上午|中午|下午(?!茶)|傍晚|晚上")
   private static let timePattern = try! NSRegularExpression(pattern: EnglishTime.clock + "|" +
     #"(?<![a-zA-Z0-9０-９.．])(?:(?<zhDuration>(?<zhIntro>再过)?(?:(?<halfHour>半个?小时)|(?<zhQuarters>[一二两三123１２３])刻钟|(?<hours>\#(number))个?(?:半小时|小时)(?:(?<andHalf>半)|(?<extra>\#(number))分钟?)?|(?<minutes>\#(number))分钟?)(?<zhAfter>(?:之|以)?后)?)|(?<hour>\#(number))\s*(?:[:：](?<minute>\#(number))?|[点點时時](?:(?<half>半)|(?<quarter>[一三])刻|(?<spoken>[0-9０-９]+|[零〇一二两三四五六七八九十]+(?=分))分?)?(?:钟|整(?![理合改顿修治备队装]))?))"#)
-  private static let vagueDay = try! NSRegularExpression(pattern: EnglishTime.vagueDate + "|" + fractionalDay + "|下周末|本周末|这周末|周末|月底|月末|月初|年底|年末|明年|下个月|[上下]周(?![一二三四五六日天])")
+  private static let vagueDay = try! NSRegularExpression(pattern: EnglishTime.vagueDate + "|下周末|本周末|这周末|周末|月底|月末|月初|年底|年末|明年|下个月|[上下]周(?![一二三四五六日天])")
   private static let shortRange = try! NSRegularExpression(pattern: EnglishTime.shortRange + "|" +
     #"\#(number)\s*[-–—~～至到]\s*(?:凌晨|早上|上午|中午|下午|傍晚|晚上)?\#(number)\s*(?:[:：点點时時]|分钟|小时)"#)
   private static let edge = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "，,。；;"))
@@ -191,7 +195,9 @@ enum Agenda {
     guard clocks.count == 1, days.count <= 1, periods.count <= 1, matches(shortRange).isEmpty else {
       return error(ambiguous)
     }
-    guard matches(vagueDay, in: masked as String).isEmpty else { return error("日期不够明确，请点日历选择具体日期") }
+    guard matches(invalidDayOffset).isEmpty, matches(vagueDay, in: masked as String).isEmpty else {
+      return error("日期不够明确，请点日历选择具体日期")
+    }
     let day = days.first
     let partOfDay = part(periods.first, "qualifiedPeriod") + part(periods.first, "adjacentPeriod") + part(periods.first, "trailingPeriod")
     let thisPeriod = !part(periods.first, "thisPeriod").isEmpty

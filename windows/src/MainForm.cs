@@ -30,7 +30,7 @@ namespace ReTime
         private bool showDone, ready, positioning, temporaryFront, dialogOpen, prefsDirty, closed;
         private ReminderItem alert;
         private Guid? balloonItem;
-        private DateTime? balloonDue;
+        private DateTime? balloonDueUtc;
         private string lastAlert, feedback = "";
         private DateTime feedbackEnds, lastMinute;
         private Point? dragOrigin;
@@ -119,7 +119,7 @@ namespace ReTime
             tray.MouseClick+=(s,e)=>{ if(e.Button==MouseButtons.Left) RevealBoard(); };
             tray.BalloonTipClicked+=(s,e)=>
             {
-                if (!store.Due(DateTime.Now).Any(item=>item.Id==balloonItem && item.Due==balloonDue)) return;
+                if (!store.Due(DateTime.Now).Any(item=>item.Id==balloonItem && item.Due.Value.ToUniversalTime()==balloonDueUtc)) return;
                 RevealBoard();
                 SwitchTab(false);
                 for (int i=0; i<list.Items.Count; i++)
@@ -540,7 +540,8 @@ namespace ReTime
                 rail.AccessibleName=T("展开 ReTime 提醒清单", "Show ReTime reminders");
                 if(tray.Text!=T("ReTime · 桌面提醒", "ReTime · Desktop reminders")) tray.Text=T("ReTime · 桌面提醒", "ReTime · Desktop reminders"); return;
             }
-            string currentKey=alert.Id.ToString("N")+"@"+alert.Due.Value.Ticks;
+            DateTime dueInstant=alert.Due.Value.ToUniversalTime();
+            string currentKey=alert.Id.ToString("N")+"@"+dueInstant.Ticks;
             string heading=T("到点 · ", "Due · ")+alert.Title;
             alertTitle.Text=heading; tips.SetToolTip(alertTitle,heading);
             tray.Text=string.Format(T("ReTime · {0} 项到点", "ReTime · {0} due"),due.Count);
@@ -552,7 +553,7 @@ namespace ReTime
                 if (prefs.Folded || !ContainsFocus || WindowState==FormWindowState.Minimized)
                 {
                     string body=alert.Title.Length>200 ? alert.Title.Substring(0,200) : alert.Title;
-                    balloonItem=alert.Id; balloonDue=alert.Due;
+                    balloonItem=alert.Id; balloonDueUtc=dueInstant;
                     tray.ShowBalloonTip(8000,T("ReTime · 到点提醒", "ReTime · Reminder"),body,ToolTipIcon.Info);
                 }
             }

@@ -46,6 +46,8 @@ struct AgendaChecks {
         expect("At 5, meet Sam", "meet Sam", date(2026, 12, 3, 17, 0), from: afternoon)
         expect("Meet at 5 AM", "Meet", date(2026, 12, 4, 5, 0), from: afternoon)
         expect("Meet at 5 PM", "Meet", date(2026, 12, 3, 17, 0), from: afternoon)
+        expect("Follow up 两周后 at noon", "Follow up", date(2027, 1, 14, 12, 0))
+        expect("3天后 at 3pm 写 V2", "写 V2", date(2027, 1, 3, 15, 0))
         expect("今晚12点交稿", "交稿", date(2027, 1, 1, 0, 0))
         expect("明晚十二点半交稿", "交稿", date(2027, 1, 2, 0, 30))
         expect("Deliver tonight at midnight", "Deliver", date(2027, 1, 1, 0, 0))
@@ -108,6 +110,11 @@ struct AgendaChecks {
         for text in [
             "Deliver tonight at 12 PM",
             "交稿 1.5天后下午3点",
+            "Call 2.5 weeks from now at 2:00",
+            "Review in -2 weeks at 9 pm",
+            "Review -2 weeks from now at 9 pm",
+            "-2天后上午十点复盘",
+            "交稿，一百三十天后下午三点",
             "交稿 10天后或15天后下午3点",
             "Meet in 9999999999 weeks at 3 pm",
             "Review between 2 and 4 pm",

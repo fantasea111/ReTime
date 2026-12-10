@@ -297,8 +297,13 @@ namespace ReTime
                     ControlOf<Button>(editor, "closeEditor").AccessibleName == "Close editor",
                     "The empty editor did not expose its title, close action and disabled save.");
                 name.Text="明天开会";
-                Require(!save.Enabled && ControlOf<Label>(editor, "timingHint").Text.Contains("Add a time"),
-                    "An incomplete date could silently save as an untimed task.");
+                Require(save.Enabled && editor.ReminderTitle == "明天开会",
+                    "A relative day in an ordinary title should keep its existing literal wording.");
+                name.Text="明天 9: 开会";
+                var incomplete = Agenda.Parse(name.Text, DateTime.Now);
+                Require(incomplete.Error != null && !save.Enabled &&
+                    ControlOf<Label>(editor, "timingHint").Text == UiLanguage.ParseError(incomplete.Error),
+                    "An incomplete clock could silently save as an untimed task.");
                 name.Text="明天下午三点开会";
                 Require(editor.IsQuiet && editor.ReminderTitle=="开会" && editor.DueTime==expected,
                     "An expression typed directly into the calendar did not fill the date and time.");

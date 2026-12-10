@@ -47,6 +47,8 @@ namespace ReTime
             Expect("At 5, meet Sam", "meet Sam", At(2026, 12, 3, 17, 0), afternoon);
             Expect("Meet at 5 AM", "Meet", At(2026, 12, 4, 5, 0), afternoon);
             Expect("Meet at 5 PM", "Meet", At(2026, 12, 3, 17, 0), afternoon);
+            Expect("Follow up 两周后 at noon", "Follow up", At(2027, 1, 14, 12, 0), now);
+            Expect("3天后 at 3pm 写 V2", "写 V2", At(2027, 1, 3, 15, 0), now);
             Expect("今晚12点交稿", "交稿", At(2027, 1, 1, 0, 0), now);
             Expect("明晚十二点半交稿", "交稿", At(2027, 1, 2, 0, 30), now);
             Expect("Deliver tonight at midnight", "Deliver", At(2027, 1, 1, 0, 0), now);
@@ -109,6 +111,11 @@ namespace ReTime
             foreach (string text in new[] {
                 "Deliver tonight at 12 PM",
                 "交稿 1.5天后下午3点",
+                "Call 2.5 weeks from now at 2:00",
+                "Review in -2 weeks at 9 pm",
+                "Review -2 weeks from now at 9 pm",
+                "-2天后上午十点复盘",
+                "交稿，一百三十天后下午三点",
                 "交稿 10天后或15天后下午3点",
                 "Meet in 9999999999 weeks at 3 pm",
                 "Review between 2 and 4 pm",

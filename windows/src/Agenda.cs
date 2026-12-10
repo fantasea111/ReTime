@@ -24,9 +24,15 @@ namespace ReTime
     {
         private const string Number = "[0-9０-９零〇一二两三四五六七八九十]+";
         private const string DayUnit = @"天|周|个?(?:星期|礼拜)";
-        private const string RelativeDay = @"(?<![0-9０-９.．])(?:再过|(?=" + Number + @"\s*(?:" + DayUnit +
+        private const string RelativeDay = @"(?<![0-9０-９零〇一二两三四五六七八九十.．])(?:再过|(?=" + Number + @"\s*(?:" + DayUnit +
             @")(?:之|以)?后))(?<zhDays>" + Number + @")\s*(?<zhDayUnit>" + DayUnit + @")(?:(?:之|以)?后)?";
-        private const string FractionalDay = @"[.．][0-9０-９]+\s*(?:" + DayUnit + @")(?:之|以)?后|(?i:\b(?:in|after)\s+[0-9]*\.[0-9]+\s+(?:days?|weeks?)\b)";
+        // Reject a whole unsupported count before masking dates; never use a numeric tail on its own.
+        private const string InvalidCount = @"(?:[.．][0-9０-９]+|[-−－负]\s*" + Number +
+            @"|[百千万億亿][零〇一二两三四五六七八九十百千万億亿]*)";
+        private static readonly Regex InvalidDayOffset = new Regex(
+            InvalidCount + @"\s*(?:" + DayUnit + @")(?:之|以)?后|再过[0-9０-９]*" + InvalidCount + @"\s*(?:" + DayUnit + @")|" +
+            @"(?i:\b(?:in|after)\s+[0-9]*" + InvalidCount + @"\s+(?:days?|weeks?)\b|" + InvalidCount +
+            @"\s+(?:days?|weeks?)\s+from\s+now\b)", RegexOptions.CultureInvariant);
         private static readonly Regex DatePattern = new Regex(EnglishTime.Date + "|" +
             @"(?:(?:(?<year>[0-9０-９]{4})年)?(?<month>[0-9０-９]{1,2})月(?<day>[0-9０-９]{1,2})[日号]|(?<![0-9０-９./-])(?:(?<isoYear>[0-9０-９]{4})/)?(?<isoMonth>[0-9０-９]{1,2})/(?<isoDay>[0-9０-９]{1,2})(?![0-9０-９/])|(?<![0-9０-９-])(?<longYear>[0-9０-９]{4})-(?<longMonth>[0-9０-９]{1,2})-(?<longDay>[0-9０-９]{1,2})(?![0-9０-９-])|" + RelativeDay + @"|(?<week>(?:下下|本|这|下)?(?:周|星期|礼拜))(?<weekday>[一二三四五六日天])|(?<word>大后天|后天|明天|明早|明晚|今天|今日|今早|今晚))", RegexOptions.CultureInvariant);
         private static readonly Regex PeriodPattern = new Regex(EnglishTime.Period + "|" + "凌晨|早上|上午|中午|下午(?!茶)|傍晚|晚上", RegexOptions.CultureInvariant);
@@ -35,7 +41,7 @@ namespace ReTime
             @")个?(?:半小时|小时)(?:(?<andHalf>半)|(?<extra>" + Number + @")分钟?)?|(?<minutes>" + Number +
             @")分钟?)(?<zhAfter>(?:之|以)?后)?)|(?<hour>" + Number + @")\s*(?:[:：](?<minute>" + Number +
             @")?|[点點时時](?:(?<half>半)|(?<quarter>[一三])刻|(?<spoken>[0-9０-９]+|[零〇一二两三四五六七八九十]+(?=分))分?)?(?:钟|整(?![理合改顿修治备队装]))?))", RegexOptions.CultureInvariant);
-        private static readonly Regex VagueDay = new Regex(EnglishTime.VagueDate + "|" + FractionalDay + "|下周末|本周末|这周末|周末|月底|月末|月初|年底|年末|明年|下个月|[上下]周(?![一二三四五六日天])", RegexOptions.CultureInvariant);
+        private static readonly Regex VagueDay = new Regex(EnglishTime.VagueDate + "|下周末|本周末|这周末|周末|月底|月末|月初|年底|年末|明年|下个月|[上下]周(?![一二三四五六日天])", RegexOptions.CultureInvariant);
         private static readonly Regex ShortRange = new Regex(EnglishTime.ShortRange + "|" + Number + @"\s*[-–—~～至到]\s*(?:凌晨|早上|上午|中午|下午|傍晚|晚上)?" +
             Number + @"\s*(?:[:：点點时時]|分钟|小时)", RegexOptions.CultureInvariant);
         private static readonly string[] CountedWords = { "点", "建议", "要求", "意见", "原因", "问题", "注意事项", "总结", "说明", "想法", "心得", "体会", "东西", "钱", "代码" };
@@ -204,7 +210,8 @@ namespace ReTime
             }
             if (clocks.Length != 1 || days.Length > 1 || periods.Length > 1 || ShortRange.IsMatch(original))
                 return new CaptureResult(original, error: Ambiguous);
-            if (VagueDay.IsMatch(remaining)) return new CaptureResult(original, error: "日期不够明确，请点日历选择具体日期");
+            if (InvalidDayOffset.IsMatch(original) || VagueDay.IsMatch(remaining))
+                return new CaptureResult(original, error: "日期不够明确，请点日历选择具体日期");
             Match clock = clocks[0];
             string title = ItemTitle(original, days.Concat(periods).Concat(clocks));
             string word = Part(day, "word");
