@@ -206,11 +206,22 @@ struct DueQueue {
     private(set) var ids: [UUID] = []
     var first: UUID? { ids.first }
 
+    // Only acknowledged or completed occurrences should stay silent after relaunch.
+    // An alert may still be waiting behind another when the user quits.
+    var handledOccurrences: [String: Double] {
+        var handled = delivered
+        for id in ids { handled.removeValue(forKey: id.uuidString) }
+        return handled
+    }
+
     mutating func refresh(items: [Reminder], now: Date) {
         let all = Dictionary(uniqueKeysWithValues: items.map { ($0.id.uuidString, $0) })
         // Retain the handled time when an item is completed, so undoing completion
         // does not repeat the same alert. A changed time can fire again.
-        delivered = delivered.filter { key, timestamp in all[key]?.due?.timeIntervalSince1970 == timestamp }
+        delivered = delivered.filter { key, timestamp in
+            guard let item = all[key], item.mode == .reminder, let date = item.due else { return false }
+            return date.timeIntervalSince1970 == timestamp && date <= now
+        }
         let due = items.filter { $0.notificationDate.map { $0 <= now } == true }
             .sorted {
                 let lhs = $0.due ?? .distantFuture, rhs = $1.due ?? .distantFuture
@@ -225,9 +236,11 @@ struct DueQueue {
         }
     }
 
-    mutating func prioritize(_ id: UUID) {
-        ids.removeAll { $0 == id }
-        ids.insert(id, at: 0)
+    mutating func prioritize(_ item: Reminder) {
+        guard let due = item.notificationDate else { return }
+        delivered[item.id.uuidString] = due.timeIntervalSince1970
+        ids.removeAll { $0 == item.id }
+        ids.insert(item.id, at: 0)
     }
 
     mutating func dismiss() {
@@ -302,6 +315,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     private var temporarilyRevealed = false
     private var subscription: AnyCancellable?
     private var wakeSubscription: AnyCancellable?
+    private var displaySubscription: AnyCancellable?
     private var timer: Timer?
     private var syncing = false
     private var needsSync = false
@@ -363,6 +377,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         }
         wakeSubscription = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
             .receive(on: DispatchQueue.main).sink { [weak self] _ in self?.syncSoon() }
+        displaySubscription = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
+            .receive(on: DispatchQueue.main).sink { [weak self] _ in self?.applyStyle() }
         let clock = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
@@ -443,6 +459,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         let main = NSMenu()
         let applicationItem = NSMenuItem(title: "ReTime", action: nil, keyEquivalent: "")
         let application = NSMenu(title: "ReTime")
+        application.addItem(withTitle: language("桌面设置") + "…", action: #selector(showSettings), keyEquivalent: ",").target = self
+        application.addItem(.separator())
         application.addItem(withTitle: language("隐藏 ReTime"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h").target = NSApp
         application.addItem(.separator())
         application.addItem(withTitle: language("退出 ReTime"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
@@ -482,7 +500,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     }
 
     private func applyStyle() {
-        railButton?.surfaceOpacity = opacity
+        railButton?.surfaceOpacity = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : opacity
         board?.alphaValue = 1
     }
 
@@ -542,6 +560,11 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
     @objc private func focusEntry() {
         reveal()
         DispatchQueue.main.async { NotificationCenter.default.post(name: Notification.Name("Qishi.FocusEntry"), object: nil) }
+    }
+
+    @objc private func showSettings() {
+        reveal()
+        DispatchQueue.main.async { NotificationCenter.default.post(name: Notification.Name("ReTime.OpenSettings"), object: nil) }
     }
 
     func windowDidMove(_ notification: Notification) {
@@ -697,17 +720,22 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
 
     private func checkDue() {
         guard checkedPermissions else { return }
-        let previous = queue.delivered
+        let previous = queue
         queue.refresh(items: store.items, now: Date())
-        if previous != queue.delivered { defaults.set(queue.delivered, forKey: "desk.delivered") }
+        if previous.ids != queue.ids || previous.delivered != queue.delivered { persistHandledAlerts() }
         if alertID != queue.first { alertID = queue.first }
         updateFallback()
     }
 
     func dismissAlert() {
         queue.dismiss()
+        persistHandledAlerts()
         alertID = queue.first
         updateFallback()
+    }
+
+    private func persistHandledAlerts() {
+        defaults.set(queue.handledOccurrences, forKey: "desk.delivered")
     }
 
     private func refreshRail() {
@@ -762,7 +790,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
         guard board != nil else { pendingOpenID = item.id; return }
         reveal()
         if item.notificationDate.map({ $0 <= Date() }) == true {
-            queue.prioritize(item.id)
+            queue.prioritize(item)
+            persistHandledAlerts()
             alertID = item.id
         }
         DispatchQueue.main.async {
@@ -809,6 +838,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSWindow
 }
 
 private struct DueToast: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     private var language: AppLanguage { desktop.language }
     @ObservedObject var desktop: Desktop
     @ObservedObject var store: ReminderStore
@@ -849,7 +879,7 @@ private struct DueToast: View {
             }.padding(.horizontal, 13).padding(.vertical, 9)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .font(.system(size: 12)).foregroundStyle(secondary)
-                .background(Ink.paper.opacity(desktop.opacity))
+                .background(Ink.paper.opacity(reduceTransparency ? 1 : desktop.opacity))
                 .clipShape(RoundedRectangle(cornerRadius: 15))
                 .overlay { RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.52), lineWidth: 1).allowsHitTesting(false) }
                 .environment(\.colorScheme, .light).environment(\.locale, language.locale)

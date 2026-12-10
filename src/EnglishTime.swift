@@ -15,7 +15,7 @@ enum EnglishTime {
   private static let dayWord =
     #"(?<enDay>(?:the\s+)?day\s+after\s+tomorrow|tomorrow|today|tonight|yesterday)"#
   private static let dayOffset =
-    #"(?:in\s+(?<daysAhead>\#(count))\s+days?|(?<fromDays>\#(count))\s+days?\s+from\s+now)"#
+    #"(?:in\s+(?<daysAhead>\#(count))\s+(?<daysUnit>days?|weeks?)|(?<fromDays>\#(count))\s+(?<fromDayUnit>days?|weeks?)\s+from\s+now)"#
   private static let weekDayName =
     #"(?:(?<enWeek>next|this|last)\s+)?(?<enWeekday>\#(weekday))\.?"#
   private static let monthDate =
@@ -27,9 +27,9 @@ enum EnglishTime {
   private static let minutes =
     #"(?:minutes?|mins?|m)"#
   private static let hourDuration =
-    #"(?<enHours>\#(count))\s*\#(hours)(?:\s+(?:and\s+)?(?<enExtra>\#(count))\s*\#(minutes))?"#
+    #"(?<enHours>\#(count))\s*\#(hours)(?:(?:\s+(?:and\s+)?|(?=[0-9]))(?<enExtra>\#(count))\s*\#(minutes)|\s+and\s+(?<enMixedHalf>a\s+half))?"#
   private static let duration =
-    #"(?<enRelative>in\s+(?:(?<enHalf>half\s+(?:an?\s+)?hour)|\#(hourDuration)|(?<enMinutes>\#(count))\s*\#(minutes))|(?<fromCount>\#(count))\s*(?<fromUnit>\#(hours)|\#(minutes))\s+from\s+now)"#
+    #"(?<enRelative>(?<enIntro>in\s+)?(?:(?<enHalf>half\s+(?:an?\s+)?hour)|(?<enQuarter>(?:a|one)\s+quarter\s+(?:of\s+an?\s+)?hour)|\#(hourDuration)|(?<enMinutes>\#(count))\s*\#(minutes))(?<enAfter>\s+from\s+now)?)"#
   private static let amOrPm =
     #"[ap]\.?m\.?"#
   private static let twelveHour =

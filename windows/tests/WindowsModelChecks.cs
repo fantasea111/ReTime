@@ -47,6 +47,30 @@ namespace ReTime
             Expect("At 5, meet Sam", "meet Sam", At(2026, 12, 3, 17, 0), afternoon);
             Expect("Meet at 5 AM", "Meet", At(2026, 12, 4, 5, 0), afternoon);
             Expect("Meet at 5 PM", "Meet", At(2026, 12, 3, 17, 0), afternoon);
+            Expect("今晚12点交稿", "交稿", At(2027, 1, 1, 0, 0), now);
+            Expect("明晚十二点半交稿", "交稿", At(2027, 1, 2, 0, 30), now);
+            Expect("Deliver tonight at midnight", "Deliver", At(2027, 1, 1, 0, 0), now);
+            Expect("Deliver tonight at 12 AM", "Deliver", At(2027, 1, 1, 0, 0), now);
+            Expect("九点整理文件", "整理文件", At(2026, 12, 31, 21, 0), now);
+            Expect("下午三点整开会", "开会", At(2026, 12, 31, 15, 0), now);
+            Expect("再过２个星期，上午九点整理周报", "整理周报", At(2027, 1, 14, 9, 0), now);
+            Expect("两天后上午九点整理纪要", "整理纪要", At(2027, 1, 2, 9, 0), now);
+            Expect("三周后下午三点复盘", "复盘", At(2027, 1, 21, 15, 0), now);
+            Expect("再过２个星期，周报", "再过２个星期，周报", null, now);
+            Expect("下下周三下午五点，回电", "回电", At(2027, 1, 13, 17, 0), now);
+            Expect("Review in two weeks at 3 pm", "Review", At(2027, 1, 14, 15, 0), now);
+            Expect("Call two weeks from now at noon", "Call", At(2027, 1, 14, 12, 0), now);
+            Expect("回电，两天后", "回电，两天后", null, now);
+            Expect("In two weeks, check the draft", "In two weeks, check the draft", null, now);
+            Expect("再过半小时提醒我喝水", "喝水", At(2026, 12, 31, 14, 40, 25), now);
+            Expect("一刻钟以后提醒我休息", "休息", At(2026, 12, 31, 14, 25, 25), now);
+            Expect("Call in a quarter of an hour", "Call", At(2026, 12, 31, 14, 25, 25), now);
+            Expect("Send draft in an hour and a half", "Send draft", At(2026, 12, 31, 15, 40, 25), now);
+            Expect("Follow up in 1h30m", "Follow up", At(2026, 12, 31, 15, 40, 25), now);
+            Expect("Follow up one hour and thirty minutes from now", "Follow up", At(2026, 12, 31, 15, 40, 25), now);
+            Expect("Follow up an hour and a half from now", "Follow up", At(2026, 12, 31, 15, 40, 25), now);
+            Expect("Follow up in an hour and a half from now", "Follow up", At(2026, 12, 31, 15, 40, 25), now);
+            Expect("An hour and a half of reading", "An hour and a half of reading", null, now);
             Expect("Stretch 30 minutes from now", "Stretch", At(2026, 12, 31, 14, 40, 25), now);
             Expect("Meet in two days at 3 PM", "Meet", At(2027, 1, 2, 15, 0), now);
             Expect("Plan two days from now at noon", "Plan", At(2027, 1, 2, 12, 0), now);
@@ -83,6 +107,10 @@ namespace ReTime
             Expect("Compare 3pmx and 2amps", "Compare 3pmx and 2amps", null, now);
             Expect("Review Friday's notes at 3 pm", "Review Friday's notes", At(2026, 12, 31, 15, 0), now);
             foreach (string text in new[] {
+                "Deliver tonight at 12 PM",
+                "交稿 1.5天后下午3点",
+                "交稿 10天后或15天后下午3点",
+                "Meet in 9999999999 weeks at 3 pm",
                 "Review between 2 and 4 pm",
                 "Review 3 to 5 pm",
                 "Meeting at 3 pm or 4 pm",
@@ -97,6 +125,7 @@ namespace ReTime
                 "Call on Feb 30 at noon",
                 "Call next week at 2pm",
                 "Test in 0 minutes",
+                "Test in 35791394 hours and a half",
                 "Test in 999999999999999999999999 hours",
                 "Remind me tomorrow at 4 pm",
                 "Call tomorrow in 15 mins",

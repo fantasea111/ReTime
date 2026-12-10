@@ -18,12 +18,14 @@ struct BoardView: View {
   @State private var tab = ListTab.pending
   @AppStorage("draft.capture") private var draft = ""
   @State private var settings = false
+  @State private var revealSavedID: UUID?
   @State private var editing: Editing?
   @State private var now = Date()
   @State private var feedback: [AppLanguage: String]?
   @State private var feedbackID = UUID()
   @State private var undoVersion: UInt64?
   @FocusState private var typing: Bool
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   private let timer = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
   private var pending: [Reminder] { Agenda.ordered(store.items) }
   private var completed: [Reminder] {
@@ -124,6 +126,9 @@ struct BoardView: View {
           now = Date()
           if tab == .pending, let id { proxy.scrollTo(id, anchor: .top) }
         }
+        .onChange(of: revealSavedID) { id in
+          if let id { proxy.scrollTo(id) }
+        }
         .onReceive(
           NotificationCenter.default.publisher(for: Notification.Name("Qishi.OpenReminder"))
         ) { note in
@@ -137,7 +142,7 @@ struct BoardView: View {
       composer
     }
     .foregroundStyle(boardText).tint(Ink.text)
-    .background(Ink.paper.opacity(desktop.opacity))
+    .background(Ink.paper.opacity(reduceTransparency ? 1 : desktop.opacity))
     .clipShape(RoundedRectangle(cornerRadius: 20))
     .overlay {
       RoundedRectangle(cornerRadius: 20).strokeBorder(Color.white.opacity(0.52), lineWidth: 1)
@@ -146,7 +151,13 @@ struct BoardView: View {
     .environment(\.colorScheme, .light).environment(\.locale, language.locale)
     .onReceive(timer) { now = $0 }
     .onReceive(NotificationCenter.default.publisher(for: Notification.Name("Qishi.FocusEntry"))) {
-      _ in typing = true
+      _ in
+      guard editing == nil else { return }
+      settings = false
+      typing = true
+    }
+    .onReceive(NotificationCenter.default.publisher(for: Notification.Name("ReTime.OpenSettings"))) { _ in
+      if editing == nil { settings = true }
     }
     .popover(item: $editing) { edit in
       EditorForm(
@@ -163,6 +174,7 @@ struct BoardView: View {
               desktop.captureMode = mode
               draft = ""
               tab = .pending
+              revealSavedID = store.items.last?.id
             }
             toast(edit.item == nil ? "已添加事项" : "已更新事项", undo: true)
           }
@@ -399,6 +411,7 @@ struct BoardView: View {
     guard value.issue == nil, store.add(title: value.title, due: value.due, mode: desktop.captureMode) else { return }
     draft = ""
     tab = .pending
+    revealSavedID = store.items.last?.id
     typing = true
     toast(undo: true) { language in
       value.due.map {

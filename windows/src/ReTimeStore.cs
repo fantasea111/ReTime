@@ -99,7 +99,7 @@ namespace ReTime
 
         public List<ReminderItem> Pending
         {
-            get { return OrderedPending().Select(item => item.Copy()).ToList(); }
+            get { return BySchedule(items.Where(i => !i.CompletedAt.HasValue)).Select(i => i.Copy()).ToList(); }
         }
         public List<ReminderItem> Completed
         {
@@ -112,17 +112,24 @@ namespace ReTime
         public DeskPreferences Settings { get { return prefs.Copy(); } }
         public bool CanUndo { get { return history.Count > 0; } }
 
-        private IEnumerable<ReminderItem> OrderedPending()
+        private static IEnumerable<ReminderItem> BySchedule(IEnumerable<ReminderItem> reminders)
         {
-            return items.Where(i => !i.CompletedAt.HasValue).OrderBy(i => !i.Due.HasValue)
+            return reminders.OrderBy(i => !i.Due.HasValue)
                 .ThenBy(i => i.Due.HasValue ? i.Due.Value.ToUniversalTime() : DateTime.MaxValue)
                 .ThenBy(i => i.CreatedAt.ToUniversalTime()).ThenBy(i => i.Id);
         }
         public List<ReminderItem> Due(DateTime now)
         {
             DateTime instant = now.ToUniversalTime();
-            return OrderedPending().Where(i => !i.IsQuiet && i.Due.HasValue && i.Due.Value.ToUniversalTime() <= instant && i.AcknowledgedFor != i.Due)
-                .Select(i => i.Copy()).ToList();
+            var due = items.Where(i => !i.CompletedAt.HasValue && !i.IsQuiet && i.Due.HasValue
+                && i.Due.Value.ToUniversalTime() <= instant && !SameInstant(i.AcknowledgedFor, i.Due));
+            return BySchedule(due).Select(i => i.Copy()).ToList();
+        }
+
+        // Two different instants can share the same wall-clock time when daylight saving ends.
+        private static bool SameInstant(DateTime? first, DateTime? second)
+        {
+            return first?.ToUniversalTime() == second?.ToUniversalTime();
         }
 
         public void Add(string title, DateTime? due, bool? isQuiet = null)
@@ -140,8 +147,9 @@ namespace ReTime
             var updated = CopyItems(items);
             var item = Find(updated, id);
             bool quiet = isQuiet ?? item.IsQuiet;
-            if (item.Title == title && item.Due == due && item.IsQuiet == quiet) return;
-            if (item.Due != due || item.IsQuiet != quiet) item.AcknowledgedFor = null;
+            bool sameTime = SameInstant(item.Due, due);
+            if (item.Title == title && sameTime && item.IsQuiet == quiet) return;
+            if (!sameTime || item.IsQuiet != quiet) item.AcknowledgedFor = null;
             item.Title = title;
             item.Due = due;
             item.IsQuiet = quiet;
@@ -179,7 +187,7 @@ namespace ReTime
             var updated = CopyItems(items);
             var item = Find(updated, id);
             if (item.IsQuiet || !item.Due.HasValue || item.Due.Value.ToUniversalTime() > clock().ToUniversalTime() || item.CompletedAt.HasValue ||
-                item.AcknowledgedFor == item.Due) return;
+                SameInstant(item.AcknowledgedFor, item.Due)) return;
             item.AcknowledgedFor = item.Due;
             Commit(updated, false);
         }
@@ -193,7 +201,7 @@ namespace ReTime
             foreach (var restored in previous)
             {
                 ReminderItem item;
-                if (current.TryGetValue(restored.Id, out item) && restored.Due == item.Due && restored.IsQuiet == item.IsQuiet)
+                if (current.TryGetValue(restored.Id, out item) && SameInstant(restored.Due, item.Due) && restored.IsQuiet == item.IsQuiet)
                     restored.AcknowledgedFor = item.AcknowledgedFor;
             }
             Commit(previous, false);

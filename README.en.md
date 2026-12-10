@@ -50,6 +50,12 @@ The preview Mac app uses an ad hoc signature and has not been notarized. The Win
 
 ReTime uses your computer’s local date and time zone. Click a saved task to change its time or reminder mode. Keep ReTime running on Windows to receive alerts. On macOS, allow notifications for system alerts.
 
+### Try the 1.5.4 test build
+
+- Type `Call Sam in an hour and a half`. The preview should be 90 minutes from now, with **Call Sam** as the task. Try `两天后上午九点整理纪要` for 9 AM two days from now. The saved title keeps all four characters of **整理纪要**.
+- In the new-task editor, type `明天 9:`. Complete the time or choose one in the date and time controls before saving.
+- On Windows, click **Done** directly on the reminder at the top of the list. On Mac, if several tasks fall due together, alerts you have yet to handle are available when you reopen the app.
+
 ## Switch the interface language
 
 Open **Desktop Settings → 语言 / Language** in the top-right toolbar. Choose **English** or **简体中文**. On Mac the choice is saved immediately. On Windows, click **Save** to keep the previewed language or **Cancel** to restore the previous one. Your draft, task titles, and scheduled times carry over.

@@ -108,6 +108,45 @@ namespace ReTime
             Console.WriteLine("PASS real WinForms board: capture, tabs, layering, compact, rail, due alert, snooze and reopen");
         }
 
+        private static void CheckNextTask(string directory)
+        {
+            var store = new ReTimeStore(directory);
+            var date = DateTime.Today.AddDays(1);
+            store.Add("R&D – review & approve", DateTime.Now.AddMinutes(-1), false);
+            for (int i = 0; i < 12; i++)
+            {
+                store.Add("Task " + i, date.AddMinutes(i), true);
+                store.Add("Completed " + i, null, true);
+                store.Toggle(store.Pending.Single(item => item.Title == "Completed " + i).Id);
+            }
+            using (var board = new MainForm(store))
+            {
+                board.Show();
+                Pump(100);
+                var finish = ControlOf<Button>(board, "alertComplete");
+                var alertTitle = ControlOf<Label>(board, "alertTitle");
+                Require(finish.Visible && !alertTitle.UseMnemonic && alertTitle.Text.Contains("R&D"),
+                    "The inline alert did not show the original task title and a visible completion action.");
+                finish.PerformClick();
+                Require(store.Due(DateTime.Now).Count == 0 && !finish.Visible &&
+                    store.Completed.Any(item => item.Title == "R&D – review & approve"),
+                    "The inline action did not complete the due task.");
+
+                var list = ControlOf<ListBox>(board, "reminderList");
+                list.TopIndex = 7;
+                ControlOf<Button>(board, "completedTab").PerformClick();
+                Require(list.TopIndex == 0, "Done inherited the scroll offset of To do.");
+                ControlOf<Button>(board, "pendingTab").PerformClick();
+                list.Focus();
+                list.SelectedIndex = 0;
+                var next = ((ReminderItem)list.Items[1]).Id;
+                SendMessage(list.Handle, 0x0100, (IntPtr)(int)Keys.Space, IntPtr.Zero);
+                SendMessage(list.Handle, 0x0101, (IntPtr)(int)Keys.Space, IntPtr.Zero);
+                Require(list.Focused && list.SelectedIndex == 0 && ((ReminderItem)list.SelectedItem).Id == next,
+                    "Completing a task lost keyboard selection instead of moving to the next task.");
+            }
+        }
+
         private enum SettingsExit { Save, Escape, Close }
 
         private static void SelectLanguage(Form board, string language, SettingsExit exit)
@@ -130,6 +169,7 @@ namespace ReTime
                     else
                     {
                         ControlOf<TrackBar>(dialog,"opacityChoice").Value = 60;
+                        Require(Math.Abs(board.Opacity - .60) < .01, "Opacity did not preview on the board.");
                         if (exit == SettingsExit.Escape)
                         {
                             var key = Message.Create(dialog.Handle, 0x0100, (IntPtr)(int)Keys.Escape, IntPtr.Zero);
@@ -169,7 +209,8 @@ namespace ReTime
                 {
                     SelectLanguage(board,UiLanguage.English,exit);
                     Require(board.Text.Contains("桌面提醒") && store.Settings.Language==UiLanguage.Chinese &&
-                        store.Settings.Opacity==prefs.Opacity && preview.Text.Contains("明天"),
+                        store.Settings.Opacity==prefs.Opacity && Math.Abs(board.Opacity-prefs.Opacity/100.0)<.01 &&
+                        preview.Text.Contains("明天"),
                         exit + " did not restore the previous language and opacity.");
                 }
                 SelectLanguage(board,UiLanguage.English,SettingsExit.Save);
@@ -251,10 +292,20 @@ namespace ReTime
                 Require(editor.Text=="Add task" && name.AccessibleName=="Task name" &&
                     ControlOf<DateTimePicker>(editor,"reminderDate").CustomFormat.StartsWith("MM"),
                     "The English calendar or input label did not update.");
+                var save = (Button)editor.AcceptButton;
+                Require(!save.Enabled && ControlOf<Label>(editor, "editorTitle").Text == editor.Text &&
+                    ControlOf<Button>(editor, "closeEditor").AccessibleName == "Close editor",
+                    "The empty editor did not expose its title, close action and disabled save.");
+                name.Text="明天开会";
+                Require(!save.Enabled && ControlOf<Label>(editor, "timingHint").Text.Contains("Add a time"),
+                    "An incomplete date could silently save as an untimed task.");
                 name.Text="明天下午三点开会";
                 Require(editor.IsQuiet && editor.ReminderTitle=="开会" && editor.DueTime==expected,
                     "An expression typed directly into the calendar did not fill the date and time.");
                 ControlOf<DateTimePicker>(editor,"reminderTime").Value=expected.AddHours(1);
+                Require(save.Enabled && name.Text=="开会", "The inferred time remained in the title after manual scheduling.");
+                name.AppendText("，带上报告");
+                Require(editor.ReminderTitle=="开会，带上报告", "Continuing a manually timed task restored the old time in its title.");
                 name.Text="后天下午两点复盘";
                 Require(editor.DueTime==expected.AddHours(1),"Typing overwrote a manually selected time.");
                 ControlOf<CheckBox>(editor,"scheduled").Checked=false;
@@ -276,14 +327,7 @@ namespace ReTime
                 CheckEditorRepaint(quiet);
                 CheckEditorRepaint((Button)editor.AcceptButton);
                 CheckEditorRepaint((Button)editor.CancelButton);
-                if (boardPreview != null)
-                {
-                    using (var image = new Bitmap(editor.Width, editor.Height))
-                    {
-                        editor.DrawToBitmap(image, new Rectangle(Point.Empty, image.Size));
-                        image.Save(Path.Combine(Path.GetDirectoryName(boardPreview),"edit-zh.png"), ImageFormat.Png);
-                    }
-                }
+                SavePreview(editor, boardPreview == null ? null : Path.Combine(Path.GetDirectoryName(boardPreview), "edit-zh.png"));
                 ControlOf<TextBox>(editor,"reminderTitle").Text="明天九点结束";
                 quiet.PerformClick();
                 schedule.Checked = false;
@@ -428,6 +472,7 @@ namespace ReTime
             try
             {
                 CheckBoard(fixture);
+                CheckNextTask(Path.Combine(fixture, "next-task"));
                 CheckLanguage(Path.Combine(fixture,"languages"));
                 CheckEditor(args.Length == 1 ? args[0] : null);
                 CheckAppearance(Path.Combine(fixture,"appearance"), args.Length == 1 ? args[0] : null);

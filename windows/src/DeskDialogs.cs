@@ -12,9 +12,10 @@ namespace ReTime
         protected const int Inset = 22;
         protected const int ContentWidth = DialogWidth - Inset * 2;
         private readonly Panel body;
-        protected readonly Panel Surface;
+        protected readonly Label Heading;
+        protected readonly MarkButton CloseButton;
 
-        protected DeskDialog(string caption, int contentHeight, bool rounded = false)
+        protected DeskDialog(string caption, int contentHeight, string headingName, string closeName, string closeLabel)
         {
             SuspendLayout();
             Text = caption;
@@ -23,33 +24,26 @@ namespace ReTime
             BackColor = Paper.Surface;
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            FormBorderStyle = rounded ? FormBorderStyle.None : FormBorderStyle.FixedDialog;
-            ClientSize = new Size(DialogWidth, contentHeight + 67);
+            FormBorderStyle = FormBorderStyle.None;
+            ClientSize = new Size(DialogWidth, contentHeight + 58 + 67);
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
             ShowIcon = false;
 
-            Control container = this;
-            if (rounded)
-            {
-                Surface = new Panel { BackColor = Paper.Surface };
-                Controls.Add(Surface);
-                WindowSurface.Apply(this, Surface);
-                ClientSizeChanged += (sender, args) => WindowSurface.Apply(this, Surface);
-                DpiChanged += (sender, args) => WindowSurface.Apply(this, Surface);
-                container = Surface;
-            }
+            var container = new Panel { BackColor = Paper.Surface };
+            Controls.Add(container);
+            WindowSurface.Apply(this, container);
+            ClientSizeChanged += (sender, args) => WindowSurface.Apply(this, container);
+            DpiChanged += (sender, args) => WindowSurface.Apply(this, container);
             // Keep actions reachable on short or high-DPI desktops.
             body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, TabIndex = 0 };
             container.Controls.Add(body);
             var footer = new Panel { Dock = DockStyle.Bottom, Size = new Size(DialogWidth, 67), TabIndex = 1 };
             container.Controls.Add(footer);
-            footer.Controls.Add(rounded
-                ? new Panel { Bounds = new Rectangle(Inset, 0, ContentWidth, 1), BackColor = Paper.Line,
-                              Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right }
-                : new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Paper.Line });
+            footer.Controls.Add(new Panel { Bounds = new Rectangle(Inset, 0, ContentWidth, 1), BackColor = Paper.Line,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right });
             var save = new DialogAction(true) {
                 Name = "saveButton", Text = T("保存", "Save"), DialogResult = DialogResult.OK,
                 Bounds = new Rectangle(DialogWidth - Inset - 94, 15, 94, 37), TabIndex = 1
@@ -63,6 +57,39 @@ namespace ReTime
             save.Anchor = cancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             AcceptButton = save;
             CancelButton = cancel;
+
+            var header = new Panel { Size = new Size(container.ClientSize.Width, 58), Dock = DockStyle.Top, TabIndex = 2 };
+            container.Controls.Add(header);
+            Heading = new Label { Name = headingName, Text = caption, AutoSize = false, Font = Paper.RowEmphasis,
+                Bounds = new Rectangle(Inset, 0, 295, 58), TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
+            header.Controls.Add(Heading);
+            CloseButton = new MarkButton(closeName, closeLabel, Mark.Close, (sender, args) =>
+            {
+                DialogResult = DialogResult.Cancel;
+                Close();
+            }) { Bounds = new Rectangle(header.Width - Inset - 30, 13, 32, 32),
+                 Anchor = AnchorStyles.Right | AnchorStyles.Top };
+            header.Controls.Add(CloseButton);
+            var headerLine = new Panel { Bounds = new Rectangle(Inset, 57, header.Width - Inset * 2, 1),
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom, BackColor = Paper.Line };
+            header.Controls.Add(headerLine);
+            header.MouseDown += DragHeader;
+            Heading.MouseDown += DragHeader;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool ReleaseCapture();
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+        private void DragHeader(object sender, MouseEventArgs args)
+        {
+            if (args.Button != MouseButtons.Left) return;
+            var cursor = Cursor.Position;
+            ReleaseCapture();
+            // Give the borderless window native caption dragging across monitors.
+            const int nonClientButtonDown = 0x00A1, caption = 2;
+            SendMessage(Handle, nonClientButtonDown, (IntPtr)caption, (IntPtr)((cursor.Y << 16) | (cursor.X & 0xffff)));
         }
 
         protected T Place<T>(T control, int x, int y, int width, int height) where T : Control
@@ -100,7 +127,7 @@ namespace ReTime
         private readonly SegmentedChoice mode;
         private readonly Label timingHint;
         private bool manuallyScheduled, fillingSchedule;
-        private string detectedTitle;
+        private string detectedTitle, timingIssue;
         private DateTime? selectedInstant;
         internal string ReminderTitle { get { return detectedTitle ?? name.Text.Trim(); } }
         internal bool IsQuiet { get { return mode.SelectedIndex == 1; } }
@@ -114,7 +141,8 @@ namespace ReTime
         }
 
         internal EditReminderDialog(string title, DateTime? due, bool isNew, bool isQuiet)
-            : base(isNew ? T("添加事项", "Add task") : T("编辑事项", "Edit task"), 308)
+            : base(isNew ? T("添加事项", "Add task") : T("编辑事项", "Edit task"), 320,
+                "editorTitle", "closeEditor", T("关闭编辑", "Close editor"))
         {
             string titleLabel = T("事项名称", "Task name");
             Caption(titleLabel, Inset, 15, ContentWidth, 26);
@@ -153,21 +181,23 @@ namespace ReTime
             time = Place(new DateTimePicker { Name = "reminderTime", AccessibleName = T("事项时刻", "Task time"),
                 Format = DateTimePickerFormat.Custom, CustomFormat = "HH':'mm", ShowUpDown = true },
                 273, 231, DialogWidth - Inset - 273, 34);
-            timingHint = Caption("", Inset, 270, ContentWidth, 28);
+            timingHint = Caption("", Inset, 270, ContentWidth, 42);
+            timingHint.Name = "timingHint";
             timingHint.Font = Paper.Small;
             timingHint.ForeColor = Paper.Muted;
             if (initial >= day.MinDate && initial <= day.MaxDate) { day.Value = initial; time.Value = initial; }
-            scheduled.CheckedChanged += (sender, args) => { RefreshTiming(); TrackManualSchedule(); };
+            scheduled.CheckedChanged += (sender, args) => TrackManualSchedule();
             mode.SelectionChanged += (sender, args) => RefreshTiming();
             day.ValueChanged += (sender, args) => TrackManualSchedule();
             time.ValueChanged += (sender, args) => TrackManualSchedule();
             RefreshTiming();
 
-            if (isNew)
+            name.TextChanged += (sender, args) =>
             {
-                name.TextChanged += (sender, args) => DetectSchedule(initial);
-                if (!due.HasValue && name.TextLength > 0) DetectSchedule(initial);
-            }
+                if (isNew && !manuallyScheduled) DetectSchedule(initial);
+                else RefreshTiming();
+            };
+            if (isNew && !due.HasValue && name.TextLength > 0) DetectSchedule(initial);
             Shown += (sender, args) => { name.Focus(); name.SelectionStart = name.TextLength; };
             ResumeLayout(true);
         }
@@ -175,7 +205,9 @@ namespace ReTime
         private void RefreshTiming()
         {
             day.Enabled = time.Enabled = scheduled.Checked;
-            timingHint.Text = !scheduled.Checked ? "" : IsQuiet ? T("保留事项时间，到点不提醒", "Keep the time without sending a reminder.") :
+            ((Button)AcceptButton).Enabled = ReminderTitle.Length > 0 && timingIssue == null;
+            timingHint.Text = timingIssue != null ? UiLanguage.ParseError(timingIssue) :
+                !scheduled.Checked ? T("仅记录，不设提醒", "No time set") : IsQuiet ? T("保留事项时间，到点不提醒", "Keep the time without sending a reminder.") :
                 T("在所选时间提醒", "Notify at the selected time.");
         }
 
@@ -183,8 +215,17 @@ namespace ReTime
         {
             if(fillingSchedule) return;
             manuallyScheduled=true;
-            detectedTitle=null;
+            if(detectedTitle!=null)
+            {
+                // The chosen picker time replaces the expression; further typing edits only the task.
+                string title=detectedTitle;
+                detectedTitle=null;
+                name.Text=title;
+                name.SelectionStart=name.TextLength;
+            }
             selectedInstant=null;
+            timingIssue=null;
+            RefreshTiming();
         }
         private void DetectSchedule(DateTime initial)
         {
@@ -192,6 +233,7 @@ namespace ReTime
             var parsed=Agenda.Parse(name.Text,DateTime.Now);
             bool wasDetected=detectedTitle!=null;
             bool inRange=parsed.Due.HasValue && parsed.Due.Value>=day.MinDate && parsed.Due.Value<=day.MaxDate;
+            timingIssue=parsed.Error ?? (parsed.Due.HasValue && !inRange ? "日期超出了支持范围，请另选日期" : null);
             detectedTitle=inRange && parsed.Error==null ? parsed.Title : null;
             fillingSchedule=true;
             try
@@ -205,17 +247,18 @@ namespace ReTime
                 else if(parsed.Error!=null || parsed.Due.HasValue || wasDetected)
                 {
                     selectedInstant=null;
-                    scheduled.Checked=false;
+                    // An unresolved expression can be corrected directly with the date pickers.
+                    scheduled.Checked=timingIssue!=null;
                     if(initial>=day.MinDate && initial<=day.MaxDate) { day.Value=initial; time.Value=initial; }
                 }
             }
-            finally { fillingSchedule=false; }
+            finally { fillingSchedule=false; RefreshTiming(); }
         }
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (DialogResult==DialogResult.OK)
             {
-                if (ReminderTitle.Length==0) { e.Cancel=true; name.Focus(); }
+                if (ReminderTitle.Length==0 || timingIssue!=null) { e.Cancel=true; name.Focus(); }
                 else if (DueTime.HasValue && TimeZoneInfo.Local.IsInvalidTime(DueTime.Value))
                 { e.Cancel=true; MessageBox.Show(this,T("本地时钟会跳过这个时刻，请选择其他时间。", "The clock skips this local time. Choose another time."),T("提醒时间", "Reminder time"),MessageBoxButtons.OK,MessageBoxIcon.Information); }
             }
@@ -228,31 +271,13 @@ namespace ReTime
         private readonly SegmentedChoice language, placement, side;
         private readonly DialogSwitch compact;
         private readonly TrackBar opacity;
-        private readonly Label heading, layer, edge, opacityLabel, percent;
-        private readonly MarkButton close;
+        private readonly Label layer, edge, opacityLabel, percent;
         internal event Action<string> LanguageChanged;
+        internal event Action<int> OpacityPreview;
         private string SelectedLanguage { get { return language.SelectedIndex == 1 ? English : Chinese; } }
 
-        internal DeskSettingsDialog(DeskPreferences preferences) : base("", 358, rounded: true)
+        internal DeskSettingsDialog(DeskPreferences preferences) : base("", 300, "settingsTitle", "closeSettings", "")
         {
-            var header = new Panel { Size = new Size(Surface.ClientSize.Width, 58), Dock = DockStyle.Top, TabIndex = 2 };
-            Surface.Controls.Add(header);
-            heading = new Label { Name = "settingsTitle", AutoSize = false, Font = Paper.RowEmphasis,
-                Bounds = new Rectangle(Inset, 0, 295, 58), TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
-            header.Controls.Add(heading);
-            close = new MarkButton("closeSettings", "", Mark.Close, (sender, args) =>
-            {
-                DialogResult = DialogResult.Cancel;
-                Close();
-            }) { Bounds = new Rectangle(header.Width - Inset - 30, 13, 32, 32),
-                 Anchor = AnchorStyles.Right | AnchorStyles.Top };
-            header.Controls.Add(close);
-            var headerLine = new Panel { Bounds = new Rectangle(Inset, 57, header.Width - Inset * 2, 1),
-                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom, BackColor = Paper.Line };
-            header.Controls.Add(headerLine);
-            header.MouseDown += DragHeader;
-            heading.MouseDown += DragHeader;
-
             const int valueLeft = 158, valueWidth = DialogWidth - Inset - valueLeft;
             Caption("语言 / Language", Inset, 12, 129, 40);
             language = Place(new SegmentedChoice("languageChoice", 2) { AccessibleName = "语言 / Language" },
@@ -279,7 +304,11 @@ namespace ReTime
                 Value = Math.Max(50, Math.Min(100, preferences.Opacity)), AutoSize = false,
                 TickStyle = TickStyle.None, SmallChange = 1, LargeChange = 5, BackColor = Paper.Surface },
                 Inset, 266, ContentWidth, 28);
-            opacity.ValueChanged += (sender, args) => percent.Text = opacity.Value + "%";
+            opacity.ValueChanged += (sender, args) =>
+            {
+                percent.Text = opacity.Value + "%";
+                OpacityPreview?.Invoke(opacity.Value);
+            };
             percent.Text = opacity.Value + "%";
             RefreshLabels();
             language.SelectionChanged += (sender, args) =>
@@ -293,8 +322,8 @@ namespace ReTime
 
         private void RefreshLabels()
         {
-            Text = heading.Text = T("桌面设置", "Desktop settings");
-            close.AccessibleName = T("关闭设置", "Close settings");
+            Text = Heading.Text = T("桌面设置", "Desktop settings");
+            CloseButton.AccessibleName = T("关闭设置", "Close settings");
             layer.Text = placement.AccessibleName = T("窗口层级", "Window level");
             placement.SetLabels(T("置顶", "On top"), T("普通", "Normal"), T("置底", "Behind"));
             edge.Text = side.AccessibleName = T("收起位置", "Fold to");
@@ -303,21 +332,6 @@ namespace ReTime
             opacityLabel.Text = opacity.AccessibleName = T("窗口不透明度", "Window opacity");
             ((Button)CancelButton).Text = T("取消", "Cancel");
             ((Button)AcceptButton).Text = T("保存", "Save");
-        }
-
-        [DllImport("user32.dll")]
-        private static extern bool ReleaseCapture();
-        [DllImport("user32.dll")]
-        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
-
-        private void DragHeader(object sender, MouseEventArgs args)
-        {
-            if (args.Button != MouseButtons.Left) return;
-            var cursor = Cursor.Position;
-            ReleaseCapture();
-            // Give the borderless window native caption dragging across monitors.
-            const int nonClientButtonDown = 0x00A1, caption = 2;
-            SendMessage(Handle, nonClientButtonDown, (IntPtr)caption, (IntPtr)((cursor.Y << 16) | (cursor.X & 0xffff)));
         }
 
         internal void ApplyTo(DeskPreferences p)

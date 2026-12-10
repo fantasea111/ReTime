@@ -23,15 +23,19 @@ namespace ReTime
     internal static class Agenda
     {
         private const string Number = "[0-9０-９零〇一二两三四五六七八九十]+";
+        private const string DayUnit = @"天|周|个?(?:星期|礼拜)";
+        private const string RelativeDay = @"(?<![0-9０-９.．])(?:再过|(?=" + Number + @"\s*(?:" + DayUnit +
+            @")(?:之|以)?后))(?<zhDays>" + Number + @")\s*(?<zhDayUnit>" + DayUnit + @")(?:(?:之|以)?后)?";
+        private const string FractionalDay = @"[.．][0-9０-９]+\s*(?:" + DayUnit + @")(?:之|以)?后|(?i:\b(?:in|after)\s+[0-9]*\.[0-9]+\s+(?:days?|weeks?)\b)";
         private static readonly Regex DatePattern = new Regex(EnglishTime.Date + "|" +
-            @"(?:(?:(?<year>[0-9０-９]{4})年)?(?<month>[0-9０-９]{1,2})月(?<day>[0-9０-９]{1,2})[日号]|(?<![0-9０-９./-])(?:(?<isoYear>[0-9０-９]{4})/)?(?<isoMonth>[0-9０-９]{1,2})/(?<isoDay>[0-9０-９]{1,2})(?![0-9０-９/])|(?<![0-9０-９-])(?<longYear>[0-9０-９]{4})-(?<longMonth>[0-9０-９]{1,2})-(?<longDay>[0-9０-９]{1,2})(?![0-9０-９-])|(?<week>(?:本|这|下)?(?:周|星期|礼拜))(?<weekday>[一二三四五六日天])|(?<word>大后天|后天|明天|明早|明晚|今天|今日|今早|今晚))", RegexOptions.CultureInvariant);
+            @"(?:(?:(?<year>[0-9０-９]{4})年)?(?<month>[0-9０-９]{1,2})月(?<day>[0-9０-９]{1,2})[日号]|(?<![0-9０-９./-])(?:(?<isoYear>[0-9０-９]{4})/)?(?<isoMonth>[0-9０-９]{1,2})/(?<isoDay>[0-9０-９]{1,2})(?![0-9０-９/])|(?<![0-9０-９-])(?<longYear>[0-9０-９]{4})-(?<longMonth>[0-9０-９]{1,2})-(?<longDay>[0-9０-９]{1,2})(?![0-9０-９-])|" + RelativeDay + @"|(?<week>(?:下下|本|这|下)?(?:周|星期|礼拜))(?<weekday>[一二三四五六日天])|(?<word>大后天|后天|明天|明早|明晚|今天|今日|今早|今晚))", RegexOptions.CultureInvariant);
         private static readonly Regex PeriodPattern = new Regex(EnglishTime.Period + "|" + "凌晨|早上|上午|中午|下午(?!茶)|傍晚|晚上", RegexOptions.CultureInvariant);
         private static readonly Regex TimePattern = new Regex(EnglishTime.Clock + "|" +
-            @"(?<![a-zA-Z0-9０-９.．])(?:(?:(?<halfHour>半个?小时)|(?<hours>" + Number +
+            @"(?<![a-zA-Z0-9０-９.．])(?:(?<zhDuration>(?<zhIntro>再过)?(?:(?<halfHour>半个?小时)|(?<zhQuarters>[一二两三123１２３])刻钟|(?<hours>" + Number +
             @")个?(?:半小时|小时)(?:(?<andHalf>半)|(?<extra>" + Number + @")分钟?)?|(?<minutes>" + Number +
-            @")分钟?)(?:之|以)?后|(?<hour>" + Number + @")\s*(?:[:：](?<minute>" + Number +
-            @")?|[点點时時](?:(?<half>半)|(?<quarter>[一三])刻|(?<spoken>[0-9０-９]+|[零〇一二两三四五六七八九十]+(?=分))分?)?(?:钟|整)?))", RegexOptions.CultureInvariant);
-        private static readonly Regex VagueDay = new Regex(EnglishTime.VagueDate + "|" + "下周末|本周末|这周末|周末|月底|月末|月初|年底|年末|明年|下个月|[上下]周(?![一二三四五六日天])", RegexOptions.CultureInvariant);
+            @")分钟?)(?<zhAfter>(?:之|以)?后)?)|(?<hour>" + Number + @")\s*(?:[:：](?<minute>" + Number +
+            @")?|[点點时時](?:(?<half>半)|(?<quarter>[一三])刻|(?<spoken>[0-9０-９]+|[零〇一二两三四五六七八九十]+(?=分))分?)?(?:钟|整(?![理合改顿修治备队装]))?))", RegexOptions.CultureInvariant);
+        private static readonly Regex VagueDay = new Regex(EnglishTime.VagueDate + "|" + FractionalDay + "|下周末|本周末|这周末|周末|月底|月末|月初|年底|年末|明年|下个月|[上下]周(?![一二三四五六日天])", RegexOptions.CultureInvariant);
         private static readonly Regex ShortRange = new Regex(EnglishTime.ShortRange + "|" + Number + @"\s*[-–—~～至到]\s*(?:凌晨|早上|上午|中午|下午|傍晚|晚上)?" +
             Number + @"\s*(?:[:：点點时時]|分钟|小时)", RegexOptions.CultureInvariant);
         private static readonly string[] CountedWords = { "点", "建议", "要求", "意见", "原因", "问题", "注意事项", "总结", "说明", "想法", "心得", "体会", "东西", "钱", "代码" };
@@ -166,7 +170,8 @@ namespace ReTime
         {
             string original = (input ?? "").Trim();
             Match[] durations = TimePattern.Matches(original).Cast<Match>()
-                .Where(m => m.Value.EndsWith("后", StringComparison.Ordinal) || m.Groups["enRelative"].Success).ToArray();
+                .Where(m => m.Groups["zhIntro"].Success || m.Groups["zhAfter"].Success ||
+                                m.Groups["enIntro"].Success || m.Groups["enAfter"].Success).ToArray();
             Match[] days = DatePattern.Matches(original).Cast<Match>().Where(d =>
                 !durations.Any(m => d.Index < m.Index + m.Length && m.Index < d.Index + d.Length)).ToArray();
             Match[] periods = PeriodPattern.Matches(original).Cast<Match>().Where(periodMatch =>
@@ -181,6 +186,7 @@ namespace ReTime
             string remaining = new string(masked);
             Match[] clocks = durations.Concat(TimePattern.Matches(remaining).Cast<Match>().Where(m =>
             {
+                if (m.Groups["zhDuration"].Success || m.Groups["enRelative"].Success) return false;
                 if (!m.Value.EndsWith("点", StringComparison.Ordinal)) return true;
                 string tail = original.Substring(m.Index + m.Length);
                 if (CountedWords.Any(w => tail.StartsWith(w, StringComparison.Ordinal))) return false;
@@ -191,7 +197,7 @@ namespace ReTime
             {
                 if (day != null && day.Index == 0 && Part(day, "word").Length == 0
                     && Part(day, "enDay").Length == 0 && Part(day, "enWeekday").Length == 0
-                    && Part(day, "daysAhead").Length == 0 && Part(day, "fromDays").Length == 0
+                    && Part(day, "zhDays").Length == 0 && Part(day, "daysAhead").Length == 0 && Part(day, "fromDays").Length == 0
                     && Part(day, "enDayOfMonth").Length == 0 && Part(day, "dayFirst").Length == 0)
                     return new CaptureResult(original, error: "请在日期后补上时间，或点日历选择");
                 return new CaptureResult(original);
@@ -216,17 +222,17 @@ namespace ReTime
             try
             {
                 bool englishRelative = clock.Groups["enRelative"].Success;
-                if (clock.Value.EndsWith("后", StringComparison.Ordinal) || englishRelative)
+                if (clock.Groups["zhDuration"].Success || englishRelative)
                 {
                     if (day != null || period.Length > 0) return new CaptureResult(original, error: Ambiguous);
-                    int duration = (clock.Value.Contains("半") || clock.Groups["enHalf"].Success) ? 30 : 0;
-                    foreach (string name in new[] { "hours", "extra", "minutes", "enHours", "enExtra", "enMinutes", "fromCount" })
+                    int duration = (clock.Value.Contains("半") || clock.Groups["enHalf"].Success || clock.Groups["enMixedHalf"].Success) ? 30 : 0;
+                    if (clock.Groups["enQuarter"].Success) duration += 15;
+                    foreach (string name in new[] { "hours", "extra", "minutes", "zhQuarters", "enHours", "enExtra", "enMinutes" })
                     {
                         if (!clock.Groups[name].Success) continue;
                         int n = englishRelative ? EnglishTime.Quantity(Part(clock, name)) : ReadNumber(Part(clock, name));
-                        bool hours = name == "hours" || name == "enHours" || (name == "fromCount" &&
-                            Part(clock, "fromUnit").StartsWith("h", StringComparison.OrdinalIgnoreCase));
-                        int multiplier = hours ? 60 : 1;
+                        bool hours = name == "hours" || name == "enHours";
+                        int multiplier = hours ? 60 : name == "zhQuarters" ? 15 : 1;
                         if (n < 0 || n > (int.MaxValue - duration) / multiplier)
                             return new CaptureResult(original, error: "时长超出了支持范围，请另选时间");
                         duration += n * multiplier;
@@ -264,7 +270,15 @@ namespace ReTime
                 if (bareAt && period.Length == 0 && hour >= 1 && hour <= 12)
                     return new CaptureResult(original, error: "请补全时间，例如 09:30 开会");
                 bool afternoon = period == "下午" || period == "晚上" || period == "傍晚";
-                if (meridiem.Length > 0)
+                // Midnight specified as part of an evening closes the named day.
+                bool eveningMidnight = period == "晚上" && (hour == 12 || fixedTime == "midnight");
+                if (eveningMidnight)
+                {
+                    if (fixedTime == "noon" || meridiem.StartsWith("p", StringComparison.Ordinal))
+                        return new CaptureResult(original, error: Ambiguous);
+                    hour = 0;
+                }
+                else if (meridiem.Length > 0)
                 {
                     if (hour < 1 || hour > 12) return new CaptureResult(original, error: "请检查时间，可写成 14:30 开会");
                     bool pm = meridiem[0] == 'p';
@@ -294,14 +308,18 @@ namespace ReTime
                     int offset = weekday - ((int)date.DayOfWeek + 6) % 7;
                     bareWeekday = week.Length == 0 || week == "周" || week == "星期" || week == "礼拜";
                     if (week == "next" || week.StartsWith("下", StringComparison.Ordinal) || (bareWeekday && offset < 0)) offset += 7;
+                    if (week.StartsWith("下下", StringComparison.Ordinal)) offset += 7;
                     if (week == "last") offset -= 7;
                     date = date.AddDays(offset);
                 }
-                else if (Part(day, "daysAhead").Length > 0 || Part(day, "fromDays").Length > 0)
+                else if (Part(day, "zhDays").Length > 0 || Part(day, "daysAhead").Length > 0 || Part(day, "fromDays").Length > 0)
                 {
-                    int offset = EnglishTime.Quantity(Part(day, "daysAhead") + Part(day, "fromDays"));
-                    if (offset < 0) return new CaptureResult(original, error: "日期超出了支持范围，请另选日期");
-                    date = date.AddDays(offset);
+                    string zhDays = Part(day, "zhDays");
+                    int offset = zhDays.Length > 0 ? ReadNumber(zhDays) : EnglishTime.Quantity(Part(day, "daysAhead") + Part(day, "fromDays"));
+                    string unit = Part(day, "zhDayUnit") + Part(day, "daysUnit") + Part(day, "fromDayUnit");
+                    int multiplier = unit == "天" || unit.StartsWith("day", StringComparison.OrdinalIgnoreCase) ? 1 : 7;
+                    if (offset < 0 || offset > 3652058 / multiplier) return new CaptureResult(original, error: "日期超出了支持范围，请另选日期");
+                    date = date.AddDays(offset * multiplier);
                 }
                 else if (word.Length > 0 || englishDay.Length > 0)
                 {
@@ -311,6 +329,7 @@ namespace ReTime
                     if (englishDay.Contains("after")) offset = 2;
                     date = date.AddDays(offset);
                 }
+                if (eveningMidnight) date = date.AddDays(1);
                 if (date == now.Date && hour * 60 + minute < now.Hour * 60 + now.Minute && ((day == null && !thisPeriod) || bareWeekday))
                     date = date.AddDays(bareWeekday ? 7 : 1);
                 DateTime due = date.AddHours(hour).AddMinutes(minute);

@@ -231,6 +231,7 @@ namespace ReTime
             Color fill = contrast ? (primary ? SystemColors.Highlight : SystemColors.Window) :
                 primary ? (hovered || pressed ? Paper.Muted : Paper.Ink) :
                 hovered || pressed ? Paper.Hover : Color.White;
+            if (!Enabled) fill = contrast ? SystemColors.Window : Paper.Hover;
             Color ink = Enabled ? (contrast ? (primary ? SystemColors.HighlightText : SystemColors.WindowText) :
                 primary ? Color.White : Paper.Ink) : SystemColors.GrayText;
             DialogPaint.Face(e.Graphics, ClientRectangle, 7 * DeviceDpi / 96f, fill,

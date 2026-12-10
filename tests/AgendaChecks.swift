@@ -46,6 +46,30 @@ struct AgendaChecks {
         expect("At 5, meet Sam", "meet Sam", date(2026, 12, 3, 17, 0), from: afternoon)
         expect("Meet at 5 AM", "Meet", date(2026, 12, 4, 5, 0), from: afternoon)
         expect("Meet at 5 PM", "Meet", date(2026, 12, 3, 17, 0), from: afternoon)
+        expect("今晚12点交稿", "交稿", date(2027, 1, 1, 0, 0))
+        expect("明晚十二点半交稿", "交稿", date(2027, 1, 2, 0, 30))
+        expect("Deliver tonight at midnight", "Deliver", date(2027, 1, 1, 0, 0))
+        expect("Deliver tonight at 12 AM", "Deliver", date(2027, 1, 1, 0, 0))
+        expect("九点整理文件", "整理文件", date(2026, 12, 31, 21, 0))
+        expect("下午三点整开会", "开会", date(2026, 12, 31, 15, 0))
+        expect("再过２个星期，上午九点整理周报", "整理周报", date(2027, 1, 14, 9, 0))
+        expect("两天后上午九点整理纪要", "整理纪要", date(2027, 1, 2, 9, 0))
+        expect("三周后下午三点复盘", "复盘", date(2027, 1, 21, 15, 0))
+        expect("再过２个星期，周报", "再过２个星期，周报", nil)
+        expect("下下周三下午五点，回电", "回电", date(2027, 1, 13, 17, 0))
+        expect("Review in two weeks at 3 pm", "Review", date(2027, 1, 14, 15, 0))
+        expect("Call two weeks from now at noon", "Call", date(2027, 1, 14, 12, 0))
+        expect("回电，两天后", "回电，两天后", nil)
+        expect("In two weeks, check the draft", "In two weeks, check the draft", nil)
+        expect("再过半小时提醒我喝水", "喝水", date(2026, 12, 31, 14, 40, second: 25))
+        expect("一刻钟以后提醒我休息", "休息", date(2026, 12, 31, 14, 25, second: 25))
+        expect("Call in a quarter of an hour", "Call", date(2026, 12, 31, 14, 25, second: 25))
+        expect("Send draft in an hour and a half", "Send draft", date(2026, 12, 31, 15, 40, second: 25))
+        expect("Follow up in 1h30m", "Follow up", date(2026, 12, 31, 15, 40, second: 25))
+        expect("Follow up one hour and thirty minutes from now", "Follow up", date(2026, 12, 31, 15, 40, second: 25))
+        expect("Follow up an hour and a half from now", "Follow up", date(2026, 12, 31, 15, 40, second: 25))
+        expect("Follow up in an hour and a half from now", "Follow up", date(2026, 12, 31, 15, 40, second: 25))
+        expect("An hour and a half of reading", "An hour and a half of reading", nil)
         expect("Stretch 30 minutes from now", "Stretch", date(2026, 12, 31, 14, 40, second: 25))
         expect("Meet in two days at 3 PM", "Meet", date(2027, 1, 2, 15, 0))
         expect("Plan two days from now at noon", "Plan", date(2027, 1, 2, 12, 0))
@@ -82,6 +106,10 @@ struct AgendaChecks {
         expect("Compare 3pmx and 2amps", "Compare 3pmx and 2amps", nil)
         expect("Review Friday's notes at 3 pm", "Review Friday's notes", date(2026, 12, 31, 15, 0))
         for text in [
+            "Deliver tonight at 12 PM",
+            "交稿 1.5天后下午3点",
+            "交稿 10天后或15天后下午3点",
+            "Meet in 9999999999 weeks at 3 pm",
             "Review between 2 and 4 pm",
             "Review 3 to 5 pm",
             "Meeting at 3 pm or 4 pm",
@@ -96,6 +124,7 @@ struct AgendaChecks {
             "Call on Feb 30 at noon",
             "Call next week at 2pm",
             "Test in 0 minutes",
+            "Test in 35791394 hours and a half",
             "Test in 999999999999999999999999 hours",
             "Remind me tomorrow at 4 pm",
             "Call tomorrow in 15 mins",

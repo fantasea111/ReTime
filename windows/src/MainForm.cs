@@ -17,7 +17,7 @@ namespace ReTime
         private readonly PictureBox brandIcon = new PictureBox();
         private readonly CaptureBox entry = new CaptureBox();
         private readonly ReminderList list = new ReminderList();
-        private readonly Button rail, pending, completed, later, dismiss, undo;
+        private readonly Button rail, pending, completed, finish, later, dismiss, undo;
         private readonly ModeButton captureMode = new ModeButton();
         private const int BoardWidth = 468, FullHeight = 408, CompactHeight = 268;
         private readonly MarkButton foldButton, layerButton, settingsButton, compactButton, calendarButton, enterButton;
@@ -30,6 +30,7 @@ namespace ReTime
         private bool showDone, ready, positioning, temporaryFront, dialogOpen, prefsDirty, closed;
         private ReminderItem alert;
         private Guid? balloonItem;
+        private DateTime? balloonDue;
         private string lastAlert, feedback = "";
         private DateTime feedbackEnds, lastMinute;
         private Point? dragOrigin;
@@ -60,13 +61,14 @@ namespace ReTime
             header.Controls.AddRange(new Control[]{brandIcon,brand,pending,completed,compactButton,settingsButton,layerButton,foldButton});
             header.Paint+=(s,e)=>PaintHeader(e.Graphics);
             alertBar.BackColor=Paper.Hover;
-            alertTitle.Font=Paper.Body; alertTitle.AutoEllipsis=true;
+            alertTitle.Name="alertTitle"; alertTitle.Font=Paper.Body; alertTitle.UseMnemonic=false; alertTitle.AutoEllipsis=true;
             alertTitle.TextAlign=ContentAlignment.MiddleLeft; alertTitle.Cursor=Cursors.Hand;
             alertTitle.Click+=(s,e)=> { if(alert!=null) EditItem(alert); };
+            finish=Paper.TextButton("alertComplete",T("完成", "Done"),(s,e)=>{ if(alert!=null) Alter(()=>store.Toggle(alert.Id),T("已完成", "Done")); });
             later=Paper.TextButton("alertSnooze",T("稍后 10 分钟", "Snooze 10m"),(s,e)=>{ if(alert!=null) Alter(()=>store.Snooze(alert.Id,10),T("已延后 10 分钟", "Snoozed for 10 minutes")); });
             dismiss=Paper.TextButton("alertDismiss",T("知道了", "Dismiss"),(s,e)=>{ if(alert!=null) Alter(()=>store.Acknowledge(alert.Id),T("已收起提醒", "Reminder dismissed")); });
-            later.BackColor=dismiss.BackColor=Paper.Hover; later.Font=dismiss.Font=Paper.Small;
-            alertBar.Controls.AddRange(new Control[]{alertTitle,later,dismiss});
+            finish.BackColor=later.BackColor=dismiss.BackColor=Paper.Hover; finish.Font=later.Font=dismiss.Font=Paper.Small;
+            alertBar.Controls.AddRange(new Control[]{alertTitle,finish,later,dismiss});
             list.OnEdit+=EditItem;
             list.OnMore+=ShowItemMenu;
             list.OnToggle+=item=>Alter(()=>store.Toggle(item.Id),item.CompletedAt.HasValue ? T("已恢复到待办", "Moved back to To do") : T("已完成", "Done"));
@@ -117,7 +119,7 @@ namespace ReTime
             tray.MouseClick+=(s,e)=>{ if(e.Button==MouseButtons.Left) RevealBoard(); };
             tray.BalloonTipClicked+=(s,e)=>
             {
-                if (!store.Due(DateTime.Now).Any(item=>item.Id==balloonItem)) return;
+                if (!store.Due(DateTime.Now).Any(item=>item.Id==balloonItem && item.Due==balloonDue)) return;
                 RevealBoard();
                 SwitchTab(false);
                 for (int i=0; i<list.Items.Count; i++)
@@ -153,6 +155,7 @@ namespace ReTime
             string dragHelp=T("拖动窗口，双击收起","Drag to move. Double-click to fold.");
             foreach(Control control in new Control[]{header,brand,brandIcon}) tips.SetToolTip(control,dragHelp);
 
+            finish.AccessibleName=finish.Text=T("完成","Done");
             later.AccessibleName=later.Text=T("稍后 10 分钟","Snooze 10m");
             dismiss.AccessibleName=dismiss.Text=T("知道了","Dismiss");
             undo.AccessibleName=undo.Text=T("撤销","Undo");
@@ -199,13 +202,18 @@ namespace ReTime
             BoundsOf(foldButton, toolsStart + 3 * toolWidth, (headerHeight - 34) / 2, toolWidth, 34);
 
             bool alertVisible = alert != null;
-            int alertHeight = alertVisible ? 48 : 0;
+            bool stackAlert = inner < 400;
+            int alertHeight = alertVisible ? (stackAlert ? 68 : 48) : 0;
             alertBar.Visible = alertVisible;
             int alertWidth = inner - 2 * sideInset;
             BoundsOf(alertBar, sideInset, headerHeight + 2, alertWidth, alertHeight);
-            BoundsOf(alertTitle, 8, 2, alertWidth - 190, 44);
-            BoundsOf(later, alertWidth - 180, 3, 100, 42);
-            BoundsOf(dismiss, alertWidth - 78, 3, 74, 42);
+            int actionStart = stackAlert ? 2 : alertWidth - 201;
+            int actionTop = stackAlert ? 30 : 3;
+            int actionHeight = stackAlert ? 34 : 42;
+            BoundsOf(alertTitle, 8, 2, stackAlert ? alertWidth - 16 : actionStart - 12, stackAlert ? 28 : 44);
+            BoundsOf(finish, actionStart, actionTop, 48, actionHeight);
+            BoundsOf(later, actionStart + 48, actionTop, 86, actionHeight);
+            BoundsOf(dismiss, actionStart + 134, actionTop, 65, actionHeight);
 
             int footer = h - 88;
             int listTop = headerHeight + alertHeight + 2;
@@ -377,8 +385,13 @@ namespace ReTime
             if(!closed && IsHandleCreated) { try { BeginInvoke(new Action(ApplyGeometry)); } catch(InvalidOperationException) {} }
         }
 
-        private void SwitchTab(bool done) { showDone=done; UpdateList(); }
-        private void UpdateList()
+        private void SwitchTab(bool done)
+        {
+            bool changed=showDone!=done;
+            showDone=done;
+            UpdateList(changed);
+        }
+        private void UpdateList(bool resetPosition=false)
         {
             var p=store.Pending; var c=store.Completed;
             pending.Text=T("待办", "To do")+" "+CountText(p.Count); completed.Text=T("已完成", "Done")+" "+CountText(c.Count);
@@ -388,19 +401,24 @@ namespace ReTime
             pending.ForeColor=showDone ? Paper.Muted : Paper.Ink;
             completed.ForeColor=showDone ? Paper.Ink : Paper.Muted;
             list.Done=showDone;
-            var current=list.SelectedItem as ReminderItem;
-            int top=list.Items.Count>0 ? list.TopIndex : 0;
+            var current=resetPosition ? null : list.SelectedItem as ReminderItem;
+            int previousIndex=list.SelectedIndex;
+            int top=!resetPosition && list.Items.Count>0 ? list.TopIndex : 0;
+            bool continueInList=!resetPosition && list.Focused && previousIndex>=0;
             list.BeginUpdate();
             try
             {
                 list.Items.Clear();
                 foreach(var item in showDone ? c : p) list.Items.Add(item);
                 if(current!=null) for(int i=0;i<list.Items.Count;i++) if(((ReminderItem)list.Items[i]).Id==current.Id) { list.SelectedIndex=i; break; }
+                if(continueInList && list.SelectedIndex<0 && list.Items.Count>0)
+                    list.SelectedIndex=Math.Min(previousIndex,list.Items.Count-1);
                 if(list.Items.Count>0) list.TopIndex=Math.Max(0,Math.Min(top,list.Items.Count-1));
             }
             finally { list.EndUpdate(); }
             empty.Text=showDone ? T("完成的事项会出现在这里", "Completed tasks appear here") : T("清单已清空", "No tasks to do");
             empty.Visible=list.Items.Count==0; list.Visible=list.Items.Count!=0;
+            if(continueInList && list.Items.Count==0) entry.Focus();
             undo.Visible=store.CanUndo;
             Arrange(); UpdateAlerts(); UpdateHint();
         }
@@ -441,7 +459,8 @@ namespace ReTime
         {
             if(dialogOpen) return;
             var parsed=Agenda.Parse(entry.Text,DateTime.Now);
-            using(var dlg=new EditReminderDialog(item==null ? parsed.Title : item.Title,item==null ? parsed.Due : item.Due,
+            using(var dlg=new EditReminderDialog(item==null ? parsed.Title : item.Title,
+                item==null ? parsed.Due : item.Due,
                 item==null,item==null ? prefs.QuietByDefault : item.IsQuiet))
             {
                 if(ShowDeskDialog(dlg)!=DialogResult.OK) return;
@@ -462,7 +481,13 @@ namespace ReTime
             using(var dlg=new DeskSettingsDialog(prefs))
             {
                 dlg.LanguageChanged+=ApplyLanguage;
-                if(ShowDeskDialog(dlg)!=DialogResult.OK) { ApplyLanguage(prefs.Language); return; }
+                dlg.OpacityPreview+=value=>Opacity=value/100.0;
+                if(ShowDeskDialog(dlg)!=DialogResult.OK)
+                {
+                    Opacity=prefs.Opacity/100.0;
+                    ApplyLanguage(prefs.Language);
+                    return;
+                }
                 dlg.ApplyTo(prefs); temporaryFront=false; ApplyGeometry(); MarkPreferences(); SavePreferences(); UpdateAlerts();
             }
         }
@@ -527,7 +552,7 @@ namespace ReTime
                 if (prefs.Folded || !ContainsFocus || WindowState==FormWindowState.Minimized)
                 {
                     string body=alert.Title.Length>200 ? alert.Title.Substring(0,200) : alert.Title;
-                    balloonItem=alert.Id;
+                    balloonItem=alert.Id; balloonDue=alert.Due;
                     tray.ShowBalloonTip(8000,T("ReTime · 到点提醒", "ReTime · Reminder"),body,ToolTipIcon.Info);
                 }
             }

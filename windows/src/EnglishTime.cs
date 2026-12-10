@@ -19,7 +19,7 @@ namespace ReTime
         private const string DayWord =
             @"(?<enDay>(?:the\s+)?day\s+after\s+tomorrow|tomorrow|today|tonight|yesterday)";
         private const string DayOffset =
-            @"(?:in\s+(?<daysAhead>" + Count + @")\s+days?|(?<fromDays>" + Count + @")\s+days?\s+from\s+now)";
+            @"(?:in\s+(?<daysAhead>" + Count + @")\s+(?<daysUnit>days?|weeks?)|(?<fromDays>" + Count + @")\s+(?<fromDayUnit>days?|weeks?)\s+from\s+now)";
         private const string WeekDayName =
             @"(?:(?<enWeek>next|this|last)\s+)?(?<enWeekday>" + Weekday + @")\.?";
         private const string MonthDate =
@@ -31,9 +31,9 @@ namespace ReTime
         private const string Minutes =
             @"(?:minutes?|mins?|m)";
         private const string HourDuration =
-            @"(?<enHours>" + Count + @")\s*" + Hours + @"(?:\s+(?:and\s+)?(?<enExtra>" + Count + @")\s*" + Minutes + @")?";
+            @"(?<enHours>" + Count + @")\s*" + Hours + @"(?:(?:\s+(?:and\s+)?|(?=[0-9]))(?<enExtra>" + Count + @")\s*" + Minutes + @"|\s+and\s+(?<enMixedHalf>a\s+half))?";
         private const string Duration =
-            @"(?<enRelative>in\s+(?:(?<enHalf>half\s+(?:an?\s+)?hour)|" + HourDuration + @"|(?<enMinutes>" + Count + @")\s*" + Minutes + @")|(?<fromCount>" + Count + @")\s*(?<fromUnit>" + Hours + @"|" + Minutes + @")\s+from\s+now)";
+            @"(?<enRelative>(?<enIntro>in\s+)?(?:(?<enHalf>half\s+(?:an?\s+)?hour)|(?<enQuarter>(?:a|one)\s+quarter\s+(?:of\s+an?\s+)?hour)|" + HourDuration + @"|(?<enMinutes>" + Count + @")\s*" + Minutes + @")(?<enAfter>\s+from\s+now)?)";
         private const string AmOrPm =
             @"[ap]\.?m\.?";
         private const string TwelveHour =

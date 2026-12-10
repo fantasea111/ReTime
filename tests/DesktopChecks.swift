@@ -67,12 +67,24 @@ struct DesktopChecks {
         checkWindowPlacement()
         #if !DESKTOP_STUB
         var newTiming = EditorTiming(newItem: true, title: "09: 开会", due: nil)
-        precondition(!newTiming.scheduled)
+        precondition(!newTiming.scheduled && newTiming.issue != nil)
         newTiming.infer(from: "明天 09:30 开会")
-        precondition(newTiming.scheduled && newTiming.inferredTitle == "开会")
+        precondition(newTiming.scheduled && newTiming.inferredTitle == "开会" && newTiming.issue == nil)
         newTiming.infer(from: "开会")
         precondition(!newTiming.scheduled && newTiming.inferredTitle == nil)
         let manualDate = Date(timeIntervalSince1970: 10_000)
+        var incomplete = EditorTiming(newItem: true, title: "明天9:", due: nil)
+        precondition(incomplete.issue != nil)
+        incomplete.chooseTime(false)
+        precondition(incomplete.issue == nil && !incomplete.scheduled)
+        var detected = EditorTiming(newItem: true, title: "Review tomorrow at 3 pm", due: nil)
+        precondition(detected.scheduled && detected.inferredTitle == "Review")
+        var displayedTitle = detected.chooseTime(true, date: manualDate) ?? ""
+        precondition(detected.date == manualDate && displayedTitle == "Review")
+        displayedTitle += "!"
+        detected.infer(from: displayedTitle)
+        precondition((detected.inferredTitle ?? displayedTitle) == "Review!")
+        precondition(detected.date == manualDate && detected.inferredTitle == nil)
         newTiming.chooseTime(true, date: manualDate)
         newTiming.infer(from: "明天 15:30 收集资料")
         precondition(newTiming.scheduled && newTiming.date == manualDate && newTiming.inferredTitle == nil)
@@ -172,10 +184,15 @@ struct DesktopChecks {
         var queue = DueQueue()
         queue.refresh(items: [second, first], now: now)
         precondition(queue.ids == [first.id, second.id])
-        queue.prioritize(second.id)
+        precondition(queue.handledOccurrences.isEmpty)
+        queue.prioritize(second)
         queue.refresh(items: [second, first], now: now)
         precondition(queue.ids == [second.id, first.id])
         queue.dismiss()
+        var interrupted = DueQueue()
+        interrupted.delivered = queue.handledOccurrences
+        interrupted.refresh(items: [first, second], now: now)
+        precondition(interrupted.ids == [first.id])
         first.completedAt = now
         queue.refresh(items: [second, first], now: now)
         precondition(queue.ids.isEmpty)
@@ -186,9 +203,19 @@ struct DesktopChecks {
         queue.refresh(items: [first, second], now: future)
         precondition(queue.ids == [first.id])
         var relaunched = DueQueue()
-        relaunched.delivered = queue.delivered
+        relaunched.delivered = queue.handledOccurrences
         relaunched.refresh(items: [second, first], now: future)
-        precondition(relaunched.ids.isEmpty)
+        precondition(relaunched.ids == [first.id])
+        relaunched.dismiss()
+        var acknowledged = DueQueue()
+        acknowledged.delivered = relaunched.handledOccurrences
+        acknowledged.refresh(items: [second, first], now: future)
+        precondition(acknowledged.ids.isEmpty)
+        first.mode = .quiet
+        acknowledged.refresh(items: [second, first], now: future)
+        first.mode = .reminder
+        acknowledged.refresh(items: [second, first], now: future)
+        precondition(acknowledged.ids == [first.id])
         print("PASS due queue · concurrent reminders, exact notification target, dismiss, undo, snooze, relaunch")
         print("PASS notification cleanup · moved time, already firing, deleted, outside system batch")
         print("PASS desktop layout · secondary screen, disconnected display, both edges, compact work area")

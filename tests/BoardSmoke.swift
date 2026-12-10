@@ -317,6 +317,37 @@ struct BoardSmoke {
             try require(attribute(topButton, kAXValueAttribute) as? String == "置顶", "层级按钮未读出置顶状态")
         }
         try checkPlacementButton()
+        try enter("09: 开会", in: host, submit: false)
+        try press("qishi.capture.calendar")
+        let blockedSave = try lookup("qishi.editor.save")
+        try require(attribute(blockedSave, kAXEnabledAttribute) as? Bool == false, "未完成的时间仍可直接保存")
+        try press("qishi.editor.cancel")
+        try require(input(host)?.stringValue == "09: 开会" && store.items.isEmpty, "取消编辑丢失草稿或保存了半条事项")
+        try press("qishi.capture.calendar")
+        try press("qishi.editor.untimed")
+        try press("qishi.editor.save")
+        guard let plain = store.items.last, plain.title == "09: 开会", plain.due == nil else {
+            throw SmokeFailure("明确选择仅记录后未保留原文或意外设置了提醒")
+        }
+        store.remove(plain.id)
+        try press("qishi.capture.calendar")
+        func putEditorTitle(_ text: String) throws {
+            let field = try lookup("qishi.editor.title")
+            guard AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, text as CFString) == .success else {
+                throw SmokeFailure("编辑窗未接收事项名称")
+            }
+            settle()
+        }
+        try putEditorTitle("明天下午三点汇报")
+        try press("qishi.editor.scheduled")
+        let cleanField = try lookup("qishi.editor.title")
+        try require(attribute(cleanField, kAXValueAttribute) as? String == "汇报", "手动调整时间后标题框仍含自动识别的时间")
+        try putEditorTitle("汇报表")
+        try press("qishi.editor.save")
+        guard let amended = store.items.last, amended.title == "汇报表", amended.due == nil else {
+            throw SmokeFailure("修改手选时间后继续编辑，保存的事项名称或时间错误")
+        }
+        store.remove(amended.id)
         try enter("明天 09:30 开会", in: host, submit: false)
         try shot("capture")
         try require(preferences.string(forKey: "draft.capture") == "明天 09:30 开会", "草稿没有写入独立偏好设置")
@@ -407,7 +438,8 @@ struct BoardSmoke {
             let initialOpacity = desktop.opacity
             for opacity in [initialOpacity, 0.5, 1.0] {
                 desktop.opacity = opacity; settle()
-                try checkCompositing(window, directory: directory, opacity: opacity, rowTitle: titleID(meeting))
+                let effectiveOpacity = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : opacity
+                try checkCompositing(window, directory: directory, opacity: effectiveOpacity, rowTitle: titleID(meeting))
             }
             desktop.opacity = initialOpacity; settle()
         }
@@ -442,6 +474,12 @@ struct BoardSmoke {
             try require(store.add(title: "定位样例 \(index + 1)", due: nil), "准备滚动定位夹具失败")
         }
         let target = store.items[store.items.count - 5]
+        try enter("在长清单中新建的事项", in: host)
+        guard let added = store.items.last else { throw SmokeFailure("长清单的新事项未保存") }
+        let addedFrame = try localFrame(titleID(added))
+        let captureFrame = try localFrame("qishi.capture.input")
+        try require(host.bounds.contains(addedFrame) && addedFrame.maxY <= captureFrame.minY,
+                    "新保存的事项没有出现在长清单的可视区域")
         try press("qishi.tab.done")
         NotificationCenter.default.post(name: Notification.Name("Qishi.OpenReminder"), object: target.id)
         settle(0.6)
